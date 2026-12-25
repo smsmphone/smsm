@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>سمسم فون</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f3f5f8}
+*{box-sizing:border-box}body{margin:0}.app{max-width:760px;margin:auto;min-height:100vh;background:#f8fafc}
+header{background:#101827;color:white;padding:22px 18px 18px;border-radius:0 0 22px 22px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-size:23px;font-weight:800}.sub{color:#b8c2d1;font-size:13px;margin-top:4px}
+select,button{font:inherit;border:0;border-radius:12px;padding:11px 13px}
+select{background:#253247;color:white;max-width:155px}
+main{padding:18px}.welcome{font-weight:700;font-size:18px;margin:2px 0 14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:white;border:1px solid #e8edf3;border-radius:16px;padding:15px;box-shadow:0 3px 12px #15243a08}
+.stat-label{font-size:13px;color:#687386}.stat-value{font-size:24px;font-weight:800;margin-top:7px}.green{color:#14845c}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}
+nav button{background:#e9eef5;color:#344256;padding:12px 4px;font-size:13px}nav button.active{background:#17253a;color:white}
+.section-title{font-size:17px;font-weight:800;margin:18px 0 10px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #edf0f4}.item:last-child{border:0}
+.muted{color:#738095;font-size:13px}.pill{background:#e8f6ef;color:#14734f;border-radius:20px;padding:5px 9px;font-size:12px;white-space:nowrap}
+.primary{background:#176b52;color:white;font-weight:700}.secondary{background:#e9eef5;color:#26364c}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+input{font:inherit;width:100%;padding:12px;border:1px solid #dce3eb;border-radius:12px;background:white;margin:6px 0 10px}
+.panel{display:none}.panel.active{display:block}
+footer{text-align:center;color:#8b95a5;font-size:12px;padding:20px}
+.notice{background:#fff7df;border:1px solid #f2dfaa;padding:11px 13px;border-radius:12px;color:#765817;font-size:13px;margin-top:14px}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="top"><div><div class="brand">سمسم فون</div><div class="sub">إدارة المحلات بسهولة</div></div>
+<select id="role" aria-label="اختيار الدور التجريبي"><option value="حسن">حسن — المدير العام</option><option value="المؤسس">المؤسس — إعدادات النظام</option><option value="مدير الفرع">مدير الفرع</option><option value="موظف">موظف</option></select></div></header>
+<main>
+<div class="welcome" id="welcome">أهلاً يا حسن 👋</div>
+<div class="stats">
+<div class="card"><div class="stat-label">مبيعات اليوم</div><div class="stat-value">١٢٬٤٥٠ ج</div></div>
+<div class="card"><div class="stat-label">عدد الفواتير</div><div class="stat-value">٢٨</div></div>
+<div class="card"><div class="stat-label">المنتجات</div><div class="stat-value">١٥٦</div></div>
+<div class="card"><div class="stat-label">الفروع</div><div class="stat-value">٣</div></div>
+</div>
+<nav>
+<button class="active" data-tab="home">الرئيسية</button><button data-tab="sales">بيع</button><button data-tab="stock">المخزون</button><button data-tab="settings">الإدارة</button>
+</nav>
+<section class="panel active" id="home"><div class="section-title">ملخص المحلات</div>
+<div class="card"><div class="item"><div><b>فرع الرئيسي</b><div class="muted">مبيعات اليوم</div></div><div><b>٥٬٨٠٠ ج</b></div></div>
+<div class="item"><div><b>فرع ٢</b><div class="muted">مبيعات اليوم</div></div><div><b>٣٬٩٥٠ ج</b></div></div>
+<div class="item"><div><b>فرع ٣</b><div class="muted">مبيعات اليوم</div></div><div><b>٢٬٧٠٠ ج</b></div></div></div>
+<div class="notice">نسخة شكلية تجريبية ببيانات افتراضية. لم يتم تفعيل الحسابات أو المزامنة الحقيقية بعد.</div>
+</section>
+<section class="panel" id="sales"><div class="section-title">فاتورة بيع تجريبية</div><div class="card"><label>اسم المنتج</label><input id="product" placeholder="مثال: شاحن Type-C"><label>السعر بالجنيه</label><input id="price" type="number" min="0" placeholder="0"><button class="primary" id="add">إضافة للفاتورة</button><div id="cart" class="muted" style="margin-top:12px">لا توجد منتجات في الفاتورة</div><div class="section-title">الإجمالي: <span id="total">٠</span> ج</div><button class="secondary" id="clear">مسح الفاتورة</button></div></section>
+<section class="panel" id="stock"><div class="section-title">المخزون</div><div class="card"><div class="item"><div><b>شاحن Type-C</b><div class="muted">كود: P001</div></div><span class="pill">متوفر</span></div><div class="item"><div><b>سماعة بلوتوث</b><div class="muted">كود: P002</div></div><span class="pill">متوفر</span></div><div class="item"><div><b>جراب موبايل</b><div class="muted">كود: P003</div></div><span class="pill">كمية قليلة</span></div></div></section>
+<section class="panel" id="settings"><div class="section-title">الإدارة</div><div class="card"><div class="item"><b>الدور الحالي</b><span class="pill" id="currentRole">حسن</span></div><div class="item"><b>إدارة الفروع</b><span class="muted" id="branchesPermission">متاحة</span></div><div class="item"><b>إدارة الحسابات</b><span class="muted" id="accountsPermission">للمؤسس فقط</span></div><div class="item"><b>إعدادات النظام</b><span class="muted" id="systemPermission">للمؤسس فقط</span></div></div><div class="notice">اختيار الدور هنا للعرض فقط، وليس تسجيل دخول أو نظام أمان حقيقي.</div></section>
+</main><footer>سمسم فون — النسخة التجريبية الأولى</footer>
+</div>
+<script>
+const role=document.getElementById('role');
+function updateRole(){const r=role.value;document.getElementById('welcome').textContent='أهلاً — '+r+' 👋';document.getElementById('currentRole').textContent=r;document.getElementById('branchesPermission').textContent=r==='المؤسس'?'تحكم كامل':r==='حسن'?'إدارة الفروع الحالية':'حسب الصلاحية';document.getElementById('accountsPermission').textContent=r==='المؤسس'?'متاحة':'غير متاحة';document.getElementById('systemPermission').textContent=r==='المؤسس'?'متاحة':'غير متاحة'}
+role.addEventListener('change',updateRole);updateRole();
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active')}));
+let cart=[];function render(){document.getElementById('cart').innerHTML=cart.length?cart.map(x=>x.name+' — '+x.price+' ج').join('<br>'):'لا توجد منتجات في الفاتورة';document.getElementById('total').textContent=cart.reduce((s,x)=>s+x.price,0).toLocaleString('ar-EG')}
+document.getElementById('add').addEventListener('click',()=>{const name=document.getElementById('product').value.trim(),price=Number(document.getElementById('price').value);if(!name||price<=0)return alert('اكتب اسم المنتج وسعر صحيح');cart.push({name,price});render();document.getElementById('product').value='';document.getElementById('price').value=''});
+document.getElementById('clear').addEventListener('click',()=>{cart=[];render()});
+</script>
+</body></html>
