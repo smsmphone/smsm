@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function activeUser() { return signedIn() && profile().active == true; }
+    function founder() { return activeUser() && profile().role == 'founder'; }
+    function businessOwner() { return activeUser() && profile().role == 'business_owner'; }
+    function managerOf(branchId) {
+      return activeUser() &&
+        (profile().role == 'branch_manager' || profile().role == 'employee') &&
+        profile().branchId == branchId;
+    }
+    function canAccessBranch(branchId) {
+      return founder() || businessOwner() || managerOf(branchId);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || founder() ||
+        (businessOwner() && resource.data.role != 'founder'));
+      allow create, delete: if founder();
+      allow update: if founder() ||
+        (activeUser() && profile().role == 'business_owner' &&
+          resource.data.role != 'founder' &&
+          request.resource.data.role != 'founder' &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['displayName','role','branchId','active','permissions']));
+    }
+
+    match /branches/{branchId} {
+      allow read: if canAccessBranch(branchId);
+      allow create, delete: if founder();
+      allow update: if founder() || businessOwner();
+    }
+
+    match /products/{productId} {
+      allow read: if activeUser();
+      allow create, update, delete: if founder() || businessOwner();
+    }
+
+    match /sales/{saleId} {
+      allow read: if activeUser() &&
+        (founder() || businessOwner() || managerOf(resource.data.branchId));
+      allow create: if activeUser() &&
+        (founder() || businessOwner() || managerOf(request.resource.data.branchId)) &&
+        request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if founder() || businessOwner();
+    }
+
+    match /stockMovements/{movementId} {
+      allow read: if activeUser() &&
+        (founder() || businessOwner() || managerOf(resource.data.branchId));
+      allow create: if activeUser() &&
+        (founder() || businessOwner() || managerOf(request.resource.data.branchId)) &&
+        request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if founder() || businessOwner();
+    }
+
+    match /settings/{settingId} {
+      allow read: if activeUser();
+      allow write: if founder();
+    }
+  }
+}
