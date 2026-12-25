@@ -1,0 +1,11 @@
+{
+  "name": "سمسم فون",
+  "short_name": "سمسم فون",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#101827",
+  "description": "نظام إدارة مبيعات ومخزون الفروع"
+}
