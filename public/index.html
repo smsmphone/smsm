@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>سمسم فون</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f3f4f6;color:#111827;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:#111827;color:white;padding:22px 18px}main{max-width:760px;margin:28px auto;padding:0 16px}
+    .panel{background:white;border-radius:18px;padding:22px;box-shadow:0 4px 18px #0000000d}
+    h1{margin:0 0 8px;font-size:25px}p{line-height:1.8;color:#6b7280}.status{display:inline-block;padding:7px 12px;border-radius:999px;background:#e0f2fe;color:#075985;font-size:13px}
+  </style>
+</head>
+<body>
+  <header><h1>سمسم فون</h1><div>نظام إدارة الفروع والمبيعات والمخزون</div></header>
+  <main><section class="panel">
+    <span class="status" id="status">جاري فحص الاتصال...</span>
+    <h2>مرحبًا بك في سمسم فون</h2>
+    <p>يتم تجهيز النظام الأساسي. ستُضاف وحدات تسجيل الدخول والصلاحيات والفروع والمخزون والمبيعات تدريجيًا بعد إعداد قاعدة البيانات.</p>
+  </section></main>
+  <script>
+    fetch("/api/health").then(r=>r.json()).then(d=>{
+      document.getElementById("status").textContent=d.ok?"الخادم متصل":"تعذر الاتصال";
+    }).catch(()=>{
+      document.getElementById("status").textContent="الخادم غير متاح حاليًا";
+    });
+  </script>
+</body>
+</html>
