@@ -8,6 +8,7 @@ service cloud.firestore {
     function activeUser() { return signedIn() && profile().active == true; }
     function founder() { return activeUser() && profile().role == 'founder'; }
     function businessOwner() { return activeUser() && profile().role == 'business_owner'; }
+    function branchManager() { return activeUser() && profile().role == 'branch_manager'; }
     function managerOf(branchId) {
       return activeUser() &&
         (profile().role == 'branch_manager' || profile().role == 'employee') &&
@@ -19,14 +20,22 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || founder() ||
-        (businessOwner() && resource.data.role != 'founder'));
+        (businessOwner() && resource.data.role != 'founder') ||
+        (branchManager() && resource.data.branchId == profile().branchId &&
+          resource.data.role == 'employee'));
       allow create, delete: if founder();
       allow update: if founder() ||
         (activeUser() && profile().role == 'business_owner' &&
           resource.data.role != 'founder' &&
           request.resource.data.role != 'founder' &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['displayName','role','branchId','active','permissions']));
+            .hasOnly(['displayName','role','branchId','active','permissions'])) ||
+        (branchManager() && resource.data.role == 'employee' &&
+          resource.data.branchId == profile().branchId &&
+          request.resource.data.role == 'employee' &&
+          request.resource.data.branchId == profile().branchId &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['displayName','active','permissions']));
     }
 
     match /branches/{branchId} {
