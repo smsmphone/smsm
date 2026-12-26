@@ -175,7 +175,7 @@ Deno.serve(async req => {
       }
       const paid=Number(x.paid_minor||0);
       if(!Number.isSafeInteger(paid)||paid<0)return reply({error:"قيمة المدفوع غير صحيحة."},400);
-      const {data,error}=await db.schema("private").rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:String(x.supplier_name||""),p_invoice:String(x.invoice_number||""),p_note:String(x.note||""),p_paid:paid,p_items:items});
+      const {data,error}=await db.rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:String(x.supplier_name||""),p_invoice:String(x.invoice_number||""),p_note:String(x.note||""),p_paid:paid,p_items:items});
       if(error){console.error("purchase",error);return reply({error:error.message||"تعذر تسجيل المشتريات."},400);}
       return reply(data,201);
     }
@@ -192,7 +192,7 @@ Deno.serve(async req => {
       if(!Array.isArray(x.items)||!x.items.length||x.items.length>100)return reply({error:"أضف أصناف التحويل."},400);
       const items=[];
       for(const it of x.items){const quantity=Number(it.quantity);if(!it.product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000)return reply({error:"راجع أصناف وكميات التحويل."},400);items.push({product_id:String(it.product_id),quantity_milli:Math.round(quantity*1000)});}
-      const {data,error}=await db.schema("private").rpc("smsm_transfer_stock",{p_from:from,p_to:to,p_user:u.id,p_note:String(x.note||""),p_items:items});
+      const {data,error}=await db.rpc("smsm_transfer_stock",{p_from:from,p_to:to,p_user:u.id,p_note:String(x.note||""),p_items:items});
       if(error){console.error("transfer",error);return reply({error:error.message||"تعذر تنفيذ التحويل."},400);}
       return reply(data,201);
     }
