@@ -273,9 +273,18 @@ Deno.serve(async req => {
       const x=await req.json();
       const {data:sale,error:se}=await db.from("sales").select("id,branch_id,customer_name,note").eq("id",saleEditMatch[1]).maybeSingle();
       if(se)throw se;if(!sale||!canBranch(u,sale.branch_id))return reply({error:"الفاتورة غير موجودة أو غير مسموح."},404);
+      if(Array.isArray(x.items)){
+        if(!x.items.length||x.items.length>50)return reply({error:"الفاتورة يجب أن تحتوي على صنف إلى 50 صنفًا."},400);
+        const items=x.items.map((it:any)=>({product_id:String(it.product_id||""),quantity_milli:Number(it.quantity_milli),unit_price_minor:Number(it.unit_price_minor)}));
+        if(items.some((it:any)=>!it.product_id||!Number.isSafeInteger(it.quantity_milli)||it.quantity_milli<=0||!Number.isSafeInteger(it.unit_price_minor)||it.unit_price_minor<0))return reply({error:"راجع الأصناف والكميات والأسعار."},400);
+        if(new Set(items.map((it:any)=>it.product_id)).size!==items.length)return reply({error:"لا تكرر المنتج نفسه في أكثر من سطر."},400);
+        const {data,error}=await db.rpc("smsm_update_sale_invoice",{p_user_id:u.id,p_sale_id:sale.id,p_customer_name:String(x.customer_name||"").slice(0,120),p_note:String(x.note||"").slice(0,500),p_items:items});
+        if(error)return reply({error:error.message||"تعذر تعديل الفاتورة."},400);
+        return reply(data);
+      }
       const {error}=await db.from("sales").update({customer_name:String(x.customer_name||"").slice(0,120)||null,note:String(x.note||"").slice(0,500)||null}).eq("id",sale.id);
       if(error)throw error;
-      await db.from("audit_log").insert({id:uid(),branch_id:sale.branch_id,actor_user_id:u.id,action:"update",entity_type:"sale",entity_id:sale.id,details_json:JSON.stringify({before:{customer_name:sale.customer_name,note:sale.note},after:{customer_name:x.customer_name,note:x.note}})});
+      await db.from("audit_log").insert({id:uid(),branch_id:sale.branch_id,actor_user_id:u.id,action:"update",entity_type:"sale",entity_id:sale.id,details_json:JSON.stringify({after:{customer_name:x.customer_name,note:x.note}})});
       return reply({ok:true});
     }
     if(path==="/financial-transactions"&&req.method==="POST"){
