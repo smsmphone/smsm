@@ -183,9 +183,9 @@ Deno.serve(async req => {
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"حدد فرعًا مسموحًا."},403);
       const {data:p,error}=await db.from("products").select("id,sku,barcode,name,category,default_price_minor,is_active").eq("is_active",1).order("name");if(error)throw error;
-      const {data:i,error:ie}=await db.from("inventory").select("product_id,quantity_milli").eq("branch_id",b);if(ie)throw ie;
-      const qty=new Map((i||[]).map(z=>[z.product_id,z.quantity_milli]));
-      return reply({products:(p||[]).map(z=>({...z,quantity_milli:qty.get(z.id)||0})),branch_id:b});
+      const {data:i,error:ie}=await db.from("inventory").select("product_id,quantity_milli,low_stock_threshold_milli").eq("branch_id",b);if(ie)throw ie;
+      const qty=new Map((i||[]).map(z=>[z.product_id,z]));
+      return reply({products:(p||[]).map(z=>({...z,quantity_milli:qty.get(z.id)?.quantity_milli||0,low_stock_threshold_milli:qty.get(z.id)?.low_stock_threshold_milli??2000})),branch_id:b});
     }
     if(path==="/products"&&req.method==="POST"){
       if(!["owner","system_manager"].includes(u.role))return reply({error:"إضافة المنتجات من صلاحية الإدارة."},403);
@@ -196,6 +196,17 @@ Deno.serve(async req => {
       const {data,error}=await db.rpc("smsm_create_product_with_stock",{p_id:p.id,p_name:name,p_price_minor:p.default_price_minor,p_branch_id:b,p_quantity_milli:Math.round(quantity*1000),p_user_id:u.id});
       if(error){console.error("create product with stock failed",error);return reply({error:"تعذر حفظ المنتج وإضافته للمخزون. "+(error.message||"")},409);}
       return reply({ok:true,product:p,inventory:data},201);
+    }
+    if(path==="/inventory-restock"&&req.method==="POST"){
+      if(!["owner","system_manager"].includes(u.role))return reply({error:"زيادة كميات المخزون متاحة للإدارة فقط."},403);
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),productId=String(x.product_id||"").trim();
+      const quantity=Number(x.quantity_milli),note=String(x.note||"").trim();
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتعديل مخزون هذا الفرع."},403);
+      if(!productId||!Number.isSafeInteger(quantity)||quantity<=0||quantity>10000000000000||note.length>180)
+        return reply({error:"راجع المنتج والكمية والملاحظة."},400);
+      const {data,error}=await db.rpc("smsm_restock_product",{p_user_id:u.id,p_branch_id:b,p_product_id:productId,p_quantity_milli:quantity,p_note:note||null});
+      if(error){console.error("inventory restock failed",error);return reply({error:"تعذر إضافة الكمية للمخزون. راجع البيانات وحاول مرة أخرى."},409);}
+      return reply({ok:true,inventory:data},201);
     }
     if(path==="/basic-drawer-movements"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
