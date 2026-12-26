@@ -67,6 +67,7 @@
 </section>
 <section class="section" id="products">
 <div class="card" id="productFormCard"><div class="title">إضافة منتج للمخزون</div><label class="field">اسم المنتج</label><input id="productName" placeholder="مثال: شاحن Type-C"><label class="field">السعر الافتراضي بالجنيه</label><input id="productPrice" type="number" min="0" step="0.01" placeholder="0"><label class="field">الكمية المضافة للمخزون</label><input id="productQuantity" type="number" min="0" step="0.001" placeholder="مثال: 10"><div class="muted">سيتم إضافة الكمية تلقائيًا لمخزون الفرع المحدد.</div><button class="primary" id="addProduct" style="margin-top:9px">حفظ المنتج وإضافة المخزون</button><div id="productMsg"></div></div>
+<div class="card hidden" id="lowStockCard"><div class="title">تنبيهات المخزون</div><div id="lowStockList"></div><div class="muted">التنبيه الافتراضي عند وصول الكمية إلى وحدتين أو أقل، لكل فرع بشكل مستقل.</div></div>
 <div class="card"><div class="title">المنتجات وأرصدة الفرع</div><div id="productList" class="muted">جاري التحميل...</div></div>
 </section>
 
@@ -125,7 +126,17 @@
 
 </section>
 </div>
-</main><div id="saleEditModal" class="modal-backdrop hidden">
+</main><div id="restockModal" class="modal-backdrop hidden">
+ <div class="modal-card">
+  <div class="row"><div class="title">زيادة كمية منتج</div><button type="button" id="closeRestock" class="soft small">إغلاق</button></div>
+  <div class="notice" id="restockProductName"></div>
+  <label class="field">الكمية المضافة</label><input id="restockQuantity" type="number" min="0.001" step="0.001" value="1" inputmode="decimal">
+  <label class="field">ملاحظة (اختياري)</label><input id="restockNote" maxlength="180" placeholder="رقم فاتورة التوريد أو اسم المورد">
+  <div class="actions" style="margin-top:14px"><button type="button" id="saveRestock" class="primary">حفظ وإضافة للمخزون</button><button type="button" id="cancelRestock" class="soft">إلغاء</button></div>
+  <div id="restockMsg"></div>
+ </div>
+</div>
+<div id="saleEditModal" class="modal-backdrop hidden">
  <div class="modal-card">
   <div class="row"><div class="title">تعديل الفاتورة</div><button type="button" id="closeSaleEdit" class="soft small">إغلاق</button></div>
   <label class="field">اسم العميل<input id="editSaleCustomer" maxlength="120"></label>
@@ -220,7 +231,42 @@ $("branchTransactions").querySelectorAll("[data-edit-financial]").forEach(b=>b.o
  }catch(e){$("drawerReview").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("branchMovements").textContent="تعذر تحميل الحركات.";$("branchTransactions").textContent="تعذر تحميل المعاملات."}
 }
 async function loadBranches(){const d=await api("/api/branches");branches=d.branches;activeBranch=me.branch_id||activeBranch||branches[0]?.id||"";$("branchPickerWrap").classList.remove("hidden");$("branchPicker").disabled=me.role==="employee";$("branchPicker").innerHTML=branches.map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join("");if(activeBranch)$("branchPicker").value=activeBranch;$("newBranch").innerHTML=branches.map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join("")||'<option value="">لا توجد فروع</option>';$("newBranchWrap").classList.toggle("hidden",!["employee"].includes($("newRole").value));$("branchList").innerHTML=branches.length?branches.map(b=>'<div class="item"><div><b>'+esc(b.name)+'</b><div class="muted">'+esc(b.code)+'</div></div><span class="pill">'+(b.is_active?"نشط":"متوقف")+'</span></div>').join(""):'<div class="empty">لا توجد فروع مسجلة بعد.</div>'}
-async function loadProducts(){if(!activeBranch){products=[];renderSaleProducts();return}const d=await api("/api/products?branch_id="+encodeURIComponent(activeBranch));products=d.products;renderSaleProducts();$("productList").innerHTML=products.length?products.map(p=>'<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج</div></div><div style="text-align:left"><b>'+ (p.quantity_milli/1000).toLocaleString("ar-EG")+'</b><div class="muted">الكمية</div></div></div>').join(""):'<div class="empty">لا توجد منتجات بعد.</div>';
+let restockProductId=null;
+function openRestockModal(productId){
+ const p=products.find(x=>x.id===productId);if(!p)return;
+ restockProductId=productId;
+ $("restockProductName").textContent=p.name+" — "+(Number(p.quantity_milli||0)/1000).toLocaleString("ar-EG")+" متاح حاليًا";
+ $("restockQuantity").value="1";$("restockNote").value="";$("restockMsg").textContent="";
+ $("restockModal").classList.remove("hidden");
+}
+function closeRestockModal(){ $("restockModal").classList.add("hidden");restockProductId=null; }
+$("closeRestock").onclick=closeRestockModal;
+$("cancelRestock").onclick=closeRestockModal;
+$("saveRestock").onclick=async()=>{
+ if(!restockProductId)return;
+ const quantity=Number($("restockQuantity").value),quantityMilli=Math.round(quantity*1000),note=$("restockNote").value.trim();
+ if(!Number.isFinite(quantity)||!Number.isSafeInteger(quantityMilli)||quantityMilli<=0){msg("restockMsg","اكتب كمية أكبر من صفر.");return}
+ const button=$("saveRestock");if(button.dataset.busy==="1")return;
+ button.dataset.busy="1";button.disabled=true;
+ try{
+  await api("/api/inventory-restock",{method:"POST",body:JSON.stringify({branch_id:activeBranch,product_id:restockProductId,quantity_milli:quantityMilli,note})});
+  closeRestockModal();await loadProducts();await loadBranchReview();
+  msg("productMsg","تمت إضافة الكمية وتسجيل حركة المخزون باسم المستخدم والفرع.",true);
+ }catch(e){msg("restockMsg",e.message)}
+ finally{button.dataset.busy="";button.disabled=false}
+};
+async function loadProducts(){
+ if(!activeBranch){products=[];renderSaleProducts();$("productList").innerHTML='<div class="empty">حدد الفرع أولًا.</div>';return}
+ const d=await api("/api/products?branch_id="+encodeURIComponent(activeBranch));products=d.products||[];renderSaleProducts();
+ const low=products.filter(p=>Number(p.quantity_milli||0)<=Number(p.low_stock_threshold_milli??2000));
+ $("lowStockCard").classList.toggle("hidden",low.length===0);
+ $("lowStockList").innerHTML=low.map(p=>'<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+(Number(p.quantity_milli||0)<=0?"نفد المخزون":"مخزون منخفض")+'</div></div><b>'+((Number(p.quantity_milli||0))/1000).toLocaleString("ar-EG")+' متبقي</b></div>').join("");
+ const canRestock=!!(me&&["owner","system_manager"].includes(me.role));
+ $("productList").innerHTML=products.length?products.map(p=>{
+  const quantity=Number(p.quantity_milli||0),threshold=Number(p.low_stock_threshold_milli??2000),status=quantity<=0?'<span class="pill">نفد المخزون</span>':quantity<=threshold?'<span class="pill">مخزون منخفض</span>':'';
+  return '<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج</div>'+status+'</div><div style="text-align:left"><b>'+ (quantity/1000).toLocaleString("ar-EG")+'</b><div class="muted">الكمية</div>'+(canRestock?'<button type="button" class="soft small" data-restock-id="'+esc(p.id)+'">زيادة الكمية</button>':'')+'</div></div>';
+ }).join(""):'<div class="empty">لا توجد منتجات بعد.</div>';
+ $("productList").querySelectorAll("[data-restock-id]").forEach(b=>b.onclick=()=>openRestockModal(b.dataset.restockId));
 }
 
 function renderSaleProducts(){const opts=products.filter(p=>p.is_active!==0).map(p=>'<option value="'+p.id+'">'+esc(p.name)+' — '+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج · المتاح '+(p.quantity_milli/1000).toLocaleString("ar-EG")+'</option>').join("")||'<option value="">لا توجد منتجات</option>';["saleProduct"].forEach(id=>{const el=$(id);if(el)el.innerHTML=opts})}
