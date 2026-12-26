@@ -46,7 +46,7 @@
 <div class="row" id="branchPickerWrap" style="margin-bottom:12px"><select id="branchPicker" aria-label="الفرع"></select></div>
 
 <nav class="tabs">
-<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">السحب والإيداع</button> <button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
+<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">السحب والإيداع</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button> <button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
 </nav>
 <section class="section" id="review">
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">مراجعة الفرع</div><div class="muted" id="reviewBranchName">اختر الفرع لمراجعته</div></div><button class="soft" id="refreshReview">تحديث</button></div>
@@ -59,6 +59,7 @@
 <div class="card"><div class="title">العمليات السريعة</div><div class="quick-grid">
 <button class="quick-btn" data-go-tab="sales"><span>🧾</span><span>بيع جديد</span></button>
 <button class="quick-btn" data-go-tab="financial"><span>💸</span><span>سحب وإيداع</span></button>
+<button class="quick-btn" data-go-tab="basicDrawer"><span>💰</span><span>حركة الدرج</span></button>
 
 <button class="quick-btn" data-go-tab="products"><span>📦</span><span>المنتجات</span></button>
 <button class="quick-btn" data-go-tab="review"><span>📊</span><span>مراجعة الفرع</span></button>
@@ -110,6 +111,19 @@
     <div id="financialMsg"></div>
   </div>
   <div class="card"><div class="title">آخر المعاملات</div><div id="financialList" class="muted">جاري التحميل...</div></div>
+</section>
+<section class="section" id="basicDrawer">
+  <div class="card">
+    <div class="title">إيداع أو سحب من الدرج الأساسي</div>
+    <label class="field">نوع الحركة</label>
+    <select id="basicDrawerType"><option value="deposit">إيداع مبلغ في الدرج</option><option value="withdrawal">سحب مبلغ من الدرج</option></select>
+    <label class="field">المبلغ بالجنيه</label>
+    <input id="basicDrawerAmount" type="number" min="0.01" step="0.01" placeholder="مثال: 500">
+    <label class="field">اسم الشخص أو المعاملة</label>
+    <input id="basicDrawerDescription" maxlength="180" placeholder="مثال: أحمد — سلفة أو توريد نقدية">
+    <button class="primary" id="saveBasicDrawer" style="width:100%;margin-top:12px">تسجيل الحركة</button>
+    <div id="basicDrawerMsg"></div>
+  </div>
 </section>
 <section class="section" id="purchases">
 <div class="card"><div class="title">تسجيل مشتريات وإضافة للمخزون</div>
@@ -327,8 +341,20 @@ $("saveFinancial").onclick=async()=>{
 };
 
 
-const actionConfirmations={completeSale:"تأكيد إتمام البيع وإصدار الفاتورة؟",saveFinancial:"تأكيد تسجيل معاملة السحب أو الإيداع؟",saveExpense:"تأكيد تسجيل المصروف؟",savePurchase:"تأكيد تسجيل المشتريات وإضافة الكميات للمخزون؟"};
-["completeSale","saveFinancial","saveExpense","savePurchase"].forEach(id=>{
+$("saveBasicDrawer").onclick=async()=>{
+  const amount=Math.round(Number($("basicDrawerAmount").value)*100);
+  const description=$("basicDrawerDescription").value.trim();
+  if(!Number.isSafeInteger(amount)||amount<=0||!description){msg("basicDrawerMsg","اكتب مبلغًا صحيحًا واسم الشخص أو المعاملة.");return}
+  try{
+    await api("/api/basic-drawer-movements",{method:"POST",body:JSON.stringify({branch_id:activeBranch,movement_type:$("basicDrawerType").value,amount_minor:amount,description})});
+    $("basicDrawerAmount").value="";$("basicDrawerDescription").value="";
+    msg("basicDrawerMsg","تم تسجيل الحركة في الدرج الأساسي.",true);
+    await loadBranchReview();await loadDailyReport();runSmartSearch();
+  }catch(e){msg("basicDrawerMsg",e.message)}
+};
+
+const actionConfirmations={completeSale:"تأكيد إتمام البيع وإصدار الفاتورة؟",saveFinancial:"تأكيد تسجيل معاملة السحب أو الإيداع؟",saveBasicDrawer:"تأكيد تسجيل حركة الدرج الأساسي؟",saveExpense:"تأكيد تسجيل المصروف؟",savePurchase:"تأكيد تسجيل المشتريات وإضافة الكميات للمخزون؟"};
+["completeSale","saveFinancial","saveBasicDrawer","saveExpense","savePurchase"].forEach(id=>{
  const b=$(id);if(!b)return;const original=b.onclick;
  b.onclick=async function(e){
   if(this.dataset.busy==="1")return;
