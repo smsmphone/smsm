@@ -299,7 +299,6 @@ function runSmartSearch(){
  const add=(kind,title,detail,tab)=>{if((title+" "+detail).toLowerCase().includes(q))hits.push({kind,title,detail,tab})};
  products.forEach(x=>add("منتج",x.name,(Number(x.default_price_minor||0)/100)+" جنيه · كمية "+(Number(x.quantity_milli||0)/1000),"products"));
  cachedSales.forEach(x=>add("فاتورة",x.invoice_number,(x.customer_name||"عميل نقدي")+" · "+(Number(x.total_minor||0)/100)+" جنيه","sales"));
- cachedPurchases.forEach(x=>add("مشتريات",x.invoice_number,(Number(x.total_minor||0)/100)+" جنيه · "+new Date(x.created_at).toLocaleString("ar-EG"),"purchases"));
  cachedFinancialTransactions.forEach(x=>add(x.transaction_type==="withdrawal"?"سحب":"إيداع",x.note||"معاملة مالية",(Number(x.amount_minor||0)/100)+" جنيه · عمولة "+(Number(x.commission_minor||0)/100)+" جنيه","financial"));
  cachedMovements.forEach(x=>add("حركة درج",x.description||reviewMovementLabel(x.movement_type),(Number(x.amount_minor||0)/100)+" جنيه · "+new Date(x.created_at).toLocaleString("ar-EG"),"review"));
  $("smartSearchResults").innerHTML=hits.length?hits.slice(0,40).map(x=>'<button class="item" style="width:100%;text-align:right;background:transparent;border-radius:0" data-search-tab="'+x.tab+'"><span><b>'+esc(x.kind)+' · '+esc(x.title)+'</b><div class="muted">'+esc(x.detail)+'</div></span><span class="pill">فتح</span></button>').join(""):'<div class="empty">مفيش نتائج مطابقة في البيانات المحملة.</div>';
@@ -390,7 +389,7 @@ $("saveBasicDrawer").onclick=async()=>{
 };
 
 const actionConfirmations={completeSale:"تأكيد إتمام البيع وإصدار الفاتورة؟",saveFinancial:"تأكيد تسجيل معاملة السحب أو الإيداع؟",saveBasicDrawer:"تأكيد تسجيل حركة الدرج الأساسي؟",savePurchase:"تأكيد تسجيل المشتريات وإضافة الكميات للمخزون؟"};
-["completeSale","saveFinancial","saveBasicDrawer","savePurchase"].forEach(id=>{
+["completeSale","saveFinancial","saveBasicDrawer"].forEach(id=>{
  const b=$(id);if(!b)return;const original=b.onclick;
  b.onclick=async function(e){
   if(this.dataset.busy==="1")return;
