@@ -382,6 +382,11 @@ async function loadDailyReport(){
  }catch(e){$("dailyReport").textContent=e.message}
 }
 function setupSmartHome(){
+ document.querySelectorAll("[data-quick-tab]").forEach(b=>{
+  const allowed=b.hasAttribute("data-quick-manager")?["owner","system_manager"].includes(me.role):["owner","system_manager","employee"].includes(me.role);
+  b.classList.toggle("hidden",!allowed);
+  b.onclick=()=>{if(allowed)switchTab(b.dataset.quickTab)};
+ });
  $("smartSearch").oninput=runSmartSearch;
  $("clearSmartSearch").onclick=()=>{$("smartSearch").value="";runSmartSearch()};
  const allowedTabs={
