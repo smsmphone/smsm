@@ -22,7 +22,7 @@
 .report-stat strong{display:block;font-size:20px;margin-top:5px}
 @media(min-width:620px){.quick-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.report-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:390px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs button{min-width:90px;font-size:12px}}
-</style>
+.financial-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.financial-title-row .title{margin:3px 0}.financial-shortcut{background:#e8f5ef;border:1px solid #b8dfcc;color:#126447;font-weight:800;padding:10px 13px;white-space:nowrap;box-shadow:0 3px 10px #12644712}.financial-shortcut:active{transform:translateY(1px)}@media(max-width:390px){.financial-title-row{align-items:stretch;flex-direction:column}.financial-shortcut{width:100%}}</style>
 </head>
 <body><div class="app">
 <header class="top"><div><div class="brand">سمسم فون</div><div class="sub">نظام إدارة الفروع والمبيعات والمخزون</div></div><div class="userline" id="userline">إدارة النشاط</div></header>
@@ -96,7 +96,7 @@
 
 <section class="section" id="financial">
   <div class="card">
-    <div class="title">تسجيل معاملة مالية</div>
+    <div class="financial-title-row"><div class="title">تسجيل معاملة مالية</div><button class="financial-shortcut" type="button" data-go-tab="basicDrawer">💰 حركة الدرج الأساسي</button></div>
     <label class="field">نوع المعاملة</label>
     <select id="financialType"><option value="withdrawal">سحب</option><option value="deposit">إيداع</option></select>
     <label class="field">قيمة المعاملة بالجنيه</label>
