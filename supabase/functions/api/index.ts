@@ -56,6 +56,7 @@ const cors = {
 };
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: cors });
 const uid = () => crypto.randomUUID();
+const dbUtcText = (date: Date) => date.toISOString().replace("T", " ").replace("Z", "");
 const validUser=(s:string)=>/^[a-zA-Z0-9_.-]{3,40}$/.test(s||"");
 const pub=(u:any)=>({id:u.id,username:u.username,display_name:u.display_name,role:u.role,branch_id:u.branch_id,is_active:!!u.is_active});
 const manager=(u:any)=>["owner","system_manager"].includes(u.role);
@@ -308,8 +309,8 @@ Deno.serve(async req => {
       if((from&&!Number.isFinite(start.getTime()))||(to&&!Number.isFinite(end.getTime()))||(start&&end&&end<=start)||(start&&end&&end-start>366*24*60*60*1000))
         return reply({error:"فترة البحث غير صحيحة."},400);
       let query=db.from("cash_movements").select("id,movement_type,amount_minor,description,drawer_key,created_at,created_by").eq("branch_id",b).order("created_at",{ascending:false}).limit(300);
-      if(start)query=query.gte("created_at",start.toISOString());
-      if(end)query=query.lt("created_at",end.toISOString());
+      if(start)query=query.gte("created_at",dbUtcText(start));
+      if(end)query=query.lt("created_at",dbUtcText(end));
       if(type)query=query.eq("movement_type",type);
       const {data,error}=await query;if(error)throw error;
       return reply({movements:data||[],branch_id:b});
@@ -321,15 +322,20 @@ Deno.serve(async req => {
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة هذا الفرع."},403);
       if(!from||!to||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||end-start>25*60*60*1000)
         return reply({error:"فترة التقرير غير صحيحة."},400);
+      const fromDb=dbUtcText(start),toDb=dbUtcText(end);
       const [{data:sales,error:se},{data:expenses,error:ee},{data:transactions,error:te}]=await Promise.all([
-        db.from("sales").select("id,total_minor").eq("branch_id",b).eq("status","completed").gte("created_at",start.toISOString()).lt("created_at",end.toISOString()),
-        db.from("cash_movements").select("id,amount_minor").eq("branch_id",b).eq("movement_type","expense").gte("created_at",start.toISOString()).lt("created_at",end.toISOString()),
-        db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).gte("created_at",start.toISOString()).lt("created_at",end.toISOString())
+        db.from("sales").select("id,total_minor,paid_minor,payment_method").eq("branch_id",b).eq("status","completed").gte("created_at",fromDb).lt("created_at",toDb),
+        db.from("cash_movements").select("id,amount_minor").eq("branch_id",b).eq("movement_type","expense").gte("created_at",fromDb).lt("created_at",toDb),
+        db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).gte("created_at",fromDb).lt("created_at",toDb)
       ]);
       if(se||ee||te)throw se||ee||te;
       return reply({
         branch_id:b,sales_count:(sales||[]).length,
         sales_minor:(sales||[]).reduce((sum,x)=>sum+Number(x.total_minor||0),0),
+        cash_collected_minor:(sales||[]).filter(x=>x.payment_method==="cash").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
+        card_collected_minor:(sales||[]).filter(x=>x.payment_method==="card").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
+        wallet_collected_minor:(sales||[]).filter(x=>x.payment_method==="wallet").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
+        credit_sales_minor:(sales||[]).filter(x=>x.payment_method==="credit").reduce((sum,x)=>sum+Number(x.total_minor||0),0),
         expenses_minor:(expenses||[]).reduce((sum,x)=>sum+Number(x.amount_minor||0),0),
         transactions_count:(transactions||[]).length,
         commissions_minor:(transactions||[]).reduce((sum,x)=>sum+Number(x.commission_minor||0),0)
