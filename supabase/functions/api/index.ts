@@ -37,7 +37,7 @@ const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data)
 const uid = () => crypto.randomUUID();
 const validUser=(s:string)=>/^[a-zA-Z0-9_.-]{3,40}$/.test(s||"");
 const pub=(u:any)=>({id:u.id,username:u.username,display_name:u.display_name,role:u.role,branch_id:u.branch_id,is_active:!!u.is_active});
-const manager=(u:any)=>["owner","business_manager"].includes(u.role);
+const manager=(u:any)=>["owner","system_manager"].includes(u.role);
 const canBranch=(u:any,b:string)=>manager(u)||u.branch_id===b;
 async function sessionUser(req:Request) {
   const header=req.headers.get("authorization")||"";
@@ -100,19 +100,19 @@ Deno.serve(async req => {
       if(error) return reply({error:"كود الفرع مستخدم بالفعل."},409); return reply({ok:true,branch:b},201);
     }
     if(path==="/users"&&req.method==="GET"){
-      if(u.role==="employee") return reply({error:"غير مسموح بعرض الحسابات."},403);
+      if(!["owner","system_manager"].includes(u.role)) return reply({error:"غير مسموح بعرض الحسابات."},403);
       let q=db.from("users").select("id,username,display_name,role,branch_id,is_active,created_at").order("created_at",{ascending:false});
-      if(u.role==="branch_manager") q=q.eq("branch_id",u.branch_id).eq("role","employee");
+      
       const {data,error}=await q; if(error) throw error; return reply({users:data});
     }
     if(path==="/users"&&req.method==="POST"){
-      if(!["owner","business_manager","branch_manager"].includes(u.role)) return reply({error:"غير مسموح بإنشاء الحسابات."},403);
+      if(!["owner","system_manager"].includes(u.role)) return reply({error:"غير مسموح بإنشاء الحسابات."},403);
       const x=await req.json(),role=x.role;
-      const allowed=u.role==="owner"?["business_manager","branch_manager","employee"]:u.role==="business_manager"?["branch_manager","employee"]:["employee"];
+      const allowed=u.role==="owner"?["system_manager","employee"]:["employee"];
       if(!String(x.display_name||"").trim()||!validUser(x.username)||typeof x.password!=="string"||x.password.length<10||!allowed.includes(role))
         return reply({error:"راجع بيانات الحساب والدور وكلمة المرور (10 أحرف على الأقل)."},400);
-      const branch_id=u.role==="branch_manager"?u.branch_id:(["branch_manager","employee"].includes(role)?String(x.branch_id||""):null);
-      if(["branch_manager","employee"].includes(role)&&!branch_id)return reply({error:"يجب تحديد الفرع."},400);
+      const branch_id=role==="employee"?String(x.branch_id||""):null;
+      if(role==="employee"&&!branch_id)return reply({error:"يجب تحديد الفرع."},400);
       if(branch_id){const {data:b}=await db.from("branches").select("id").eq("id",branch_id).eq("is_active",1).maybeSingle();if(!b)return reply({error:"الفرع غير موجود أو غير نشط."},400);}
       let nu:any;
       try {
@@ -129,11 +129,11 @@ Deno.serve(async req => {
       if(!t)return reply({error:"الحساب غير موجود."},404);
       const x=await req.json();
       if(u.role==="owner"){if(t.id===u.id&&x.is_active===false)return reply({error:"لا يمكنك إيقاف حسابك الحالي."},400);if(t.role==="owner"&&t.id!==u.id)return reply({error:"لا يمكن تعديل حساب مؤسس آخر من هنا."},403);}
-      else if(u.role==="business_manager"){if(!["employee","branch_manager"].includes(t.role))return reply({error:"غير مسموح بتعديل هذا الحساب."},403);}
-      else if(u.role==="branch_manager"){if(t.branch_id!==u.branch_id||t.role!=="employee")return reply({error:"يمكنك إدارة موظفي فرعك فقط."},403);}
+      else if(u.role==="system_manager"){if(t.role!=="employee")return reply({error:"غير مسموح بتعديل هذا الحساب."},403);}
+      else if(u.role==="employee"){if(t.branch_id!==u.branch_id||t.role!=="employee")return reply({error:"يمكنك إدارة موظفي فرعك فقط."},403);}
       else return reply({error:"غير مسموح."},403);
       const patch:any={};if(typeof x.is_active==="boolean")patch.is_active=x.is_active?1:0;
-      if(u.role==="owner"&&x.role&&["business_manager","branch_manager","employee"].includes(x.role)){patch.role=x.role;patch.branch_id=["branch_manager","employee"].includes(x.role)?String(x.branch_id||t.branch_id||""):null;}
+      if(u.role==="owner"&&x.role&&["system_manager","employee"].includes(x.role)){patch.role=x.role;patch.branch_id=x.role==="employee"?String(x.branch_id||t.branch_id||""):null;}
       if(Object.keys(patch).length){patch.updated_at=new Date().toISOString();const {error}=await db.from("users").update(patch).eq("id",t.id);if(error)throw error;}
       return reply({ok:true});
     }
@@ -146,7 +146,7 @@ Deno.serve(async req => {
       return reply({products:(p||[]).map(z=>({...z,quantity_milli:qty.get(z.id)||0})),branch_id:b});
     }
     if(path==="/products"&&req.method==="POST"){
-      if(!["owner","business_manager"].includes(u.role))return reply({error:"إضافة المنتجات من صلاحية الإدارة."},403);
+      if(!["owner","system_manager"].includes(u.role))return reply({error:"إضافة المنتجات من صلاحية الإدارة."},403);
       const x=await req.json(),name=String(x.name||"").trim(),price=Number(x.price);
       if(!name||name.length>160||!Number.isFinite(price)||!Number.isSafeInteger(Math.round(price*100))||price<0)return reply({error:"اكتب اسم المنتج وسعرًا صحيحًا بالجنيه."},400);
       const p={id:uid(),sku:x.sku||null,barcode:x.barcode||null,name,category:x.category||null,default_price_minor:Math.round(price*100),is_active:1};
@@ -155,7 +155,7 @@ Deno.serve(async req => {
     }
     if(path==="/inventory/opening"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),pid=String(x.product_id||""),q=Number(x.quantity);
-      if(!b||!canBranch(u,b)||!["owner","business_manager","branch_manager"].includes(u.role))return reply({error:"غير مسموح بتعديل مخزون هذا الفرع."},403);
+      if(!b||!canBranch(u,b)||!["owner","system_manager"].includes(u.role))return reply({error:"غير مسموح بتعديل مخزون هذا الفرع."},403);
       if(!pid||!Number.isFinite(q)||q<0||q>10000000)return reply({error:"الكمية غير صحيحة."},400);
       const {data:p}=await db.from("products").select("id").eq("id",pid).eq("is_active",1).maybeSingle();if(!p)return reply({error:"المنتج غير موجود."},404);
       const milli=Math.round(q*1000);
@@ -165,7 +165,7 @@ Deno.serve(async req => {
     }
     if(path==="/purchases"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
-      if(!b||!canBranch(u,b)||!["owner","business_manager","branch_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مشتريات هذا الفرع."},403);
+      if(!b||!canBranch(u,b)||!["owner","system_manager","employee"].includes(u.role))return reply({error:"غير مسموح بتسجيل مشتريات هذا الفرع."},403);
       if(!Array.isArray(x.items)||!x.items.length||x.items.length>100)return reply({error:"أضف أصناف المشتريات."},400);
       const items=[];
       for(const it of x.items){
@@ -187,7 +187,7 @@ Deno.serve(async req => {
     }
     if(path==="/expenses"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
-      if(!b||!canBranch(u,b)||!["owner","business_manager","branch_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مصروف هذا الفرع."},403);
+      if(!b||!canBranch(u,b)||!["owner","system_manager","employee"].includes(u.role))return reply({error:"غير مسموح بتسجيل مصروف هذا الفرع."},403);
       if(!Number.isSafeInteger(amount)||amount<=0)return reply({error:"أدخل قيمة مصروف صحيحة."},400);
       const {error}=await db.from("cash_movements").insert({id:uid(),branch_id:b,movement_type:"expense",amount_minor:amount,description:String(x.description||"مصروف"),created_by:u.id});
       if(error)throw error;return reply({ok:true},201);
