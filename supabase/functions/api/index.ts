@@ -241,19 +241,6 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر السحب من الدرج."},400);
       return reply(data,201);
     }
-    if(path==="/expenses"&&req.method==="POST"){
-      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
-      if(!b||!canBranch(u,b)||!["owner","system_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مصروف هذا الفرع."},403);
-      if(!Number.isSafeInteger(amount)||amount<=0)return reply({error:"أدخل قيمة مصروف صحيحة."},400);
-      const {error}=await db.from("cash_movements").insert({id:uid(),branch_id:b,movement_type:"expense",amount_minor:amount,description:String(x.description||"مصروف"),created_by:u.id});
-      if(error)throw error;return reply({ok:true},201);
-    }
-    if(path==="/expenses"&&req.method==="GET"){
-      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
-      if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
-      const {data,error}=await db.from("cash_movements").select("id,movement_type,amount_minor,description,created_at").eq("branch_id",b).eq("movement_type","expense").order("created_at",{ascending:false}).limit(100);
-      if(error)throw error;return reply({expenses:data||[]});
-    }
     if(path==="/sales"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بالبيع في هذا الفرع."},403);
@@ -388,12 +375,11 @@ Deno.serve(async req => {
       if(!from||!to||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||end-start>25*60*60*1000)
         return reply({error:"فترة التقرير غير صحيحة."},400);
       const fromDb=dbUtcText(start),toDb=dbUtcText(end);
-      const [{data:sales,error:se},{data:expenses,error:ee},{data:transactions,error:te}]=await Promise.all([
+      const [{data:sales,error:se},{data:transactions,error:te}]=await Promise.all([
         db.from("sales").select("id,total_minor,paid_minor,payment_method").eq("branch_id",b).eq("status","completed").gte("created_at",fromDb).lt("created_at",toDb),
-        db.from("cash_movements").select("id,amount_minor").eq("branch_id",b).eq("movement_type","expense").gte("created_at",fromDb).lt("created_at",toDb),
         db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).gte("created_at",fromDb).lt("created_at",toDb)
       ]);
-      if(se||ee||te)throw se||ee||te;
+      if(se||te)throw se||te;
       return reply({
         branch_id:b,sales_count:(sales||[]).length,
         sales_minor:(sales||[]).reduce((sum,x)=>sum+Number(x.total_minor||0),0),
@@ -401,7 +387,6 @@ Deno.serve(async req => {
         card_collected_minor:(sales||[]).filter(x=>x.payment_method==="card").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
         wallet_collected_minor:(sales||[]).filter(x=>x.payment_method==="wallet").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
         credit_sales_minor:(sales||[]).filter(x=>x.payment_method==="credit").reduce((sum,x)=>sum+Number(x.total_minor||0),0),
-        expenses_minor:(expenses||[]).reduce((sum,x)=>sum+Number(x.amount_minor||0),0),
         transactions_count:(transactions||[]).length,
         commissions_minor:(transactions||[]).reduce((sum,x)=>sum+Number(x.commission_minor||0),0)
       });
