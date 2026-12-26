@@ -348,6 +348,21 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر تسليم العهدة."},400);
       return reply(data);
     }
+    if(path==="/cash-movements"&&req.method==="GET"){
+      const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
+      const from=params.get("from")||"",to=params.get("to")||"",type=params.get("movement_type")||"";
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة حركات هذا الفرع."},403);
+      if(type&&!["sale_income","deposit","withdrawal","expense","opening_balance","refund"].includes(type))return reply({error:"نوع الحركة غير صحيح."},400);
+      const start=from?new Date(from):null,end=to?new Date(to):null;
+      if((from&&!Number.isFinite(start.getTime()))||(to&&!Number.isFinite(end.getTime()))||(start&&end&&end<=start)||(start&&end&&end-start>366*24*60*60*1000))
+        return reply({error:"فترة البحث غير صحيحة."},400);
+      let query=db.from("cash_movements").select("id,movement_type,amount_minor,description,drawer_key,created_at,created_by").eq("branch_id",b).order("created_at",{ascending:false}).limit(300);
+      if(start)query=query.gte("created_at",start.toISOString());
+      if(end)query=query.lt("created_at",end.toISOString());
+      if(type)query=query.eq("movement_type",type);
+      const {data,error}=await query;if(error)throw error;
+      return reply({movements:data||[],branch_id:b});
+    }
     if(path==="/daily-report"&&req.method==="GET"){
       const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
       const from=params.get("from")||"",to=params.get("to")||"";
