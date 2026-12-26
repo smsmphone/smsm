@@ -46,7 +46,7 @@
 <div class="row" id="branchPickerWrap" style="margin-bottom:12px"><select id="branchPicker" aria-label="الفرع"></select></div>
 
 <nav class="tabs">
-<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">إنشاء المعاملات</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="maintenance">الصيانة</button><button data-tab="hassanWithdraw" id="tabHassanWithdraw">سحب من الدرج</button><button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
+<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">إنشاء المعاملات</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="maintenance">الصيانة</button><button data-tab="hassanWithdraw" id="tabHassanWithdraw" data-manager-only="1">سحب من الدرج</button><button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
  </nav>
 <section class="section" id="review">
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">مراجعة الفرع</div><div class="muted" id="reviewBranchName">اختر الفرع لمراجعته</div></div><button class="soft" id="refreshReview">تحديث</button></div>
@@ -352,7 +352,7 @@ async function loadDailyReport(){
 function setupSmartHome(){
  $("smartSearch").oninput=runSmartSearch;
  $("clearSmartSearch").onclick=()=>{$("smartSearch").value="";runSmartSearch()};
- document.querySelectorAll("[data-go-tab]").forEach(b=>{if(b.dataset.managerOnly&&me.role==="employee")b.classList.add("hidden");b.onclick=()=>switchTab(b.dataset.goTab)});
+ document.querySelectorAll("[data-manager-only]").forEach(b=>{if(me.role==="employee")b.classList.add("hidden")});document.querySelectorAll("[data-go-tab]").forEach(b=>{b.onclick=()=>switchTab(b.dataset.goTab)});
  $("dailyReportDate").value=new Date().toLocaleDateString("en-CA");
  $("refreshDailyReport").onclick=loadDailyReport;
  $("dailyReportDate").onchange=loadDailyReport;
