@@ -224,14 +224,21 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر تسجيل الحركة."},400);
       return reply(data,201);
     }
-    if(path==="/drawer-movements"&&req.method==="POST"){
-      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
-      const drawer=String(x.drawer_key||""),type=String(x.movement_type||""),description=String(x.description||"").trim();
-      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتسجيل حركة في هذا الفرع."},403);
-      if(!["basic","accessory","transaction_profit","maintenance"].includes(drawer)||!["deposit","withdrawal"].includes(type)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||!description||description.length>180)
-        return reply({error:"راجع الدرج ونوع الحركة والمبلغ والبيان."},400);
-      const {data,error}=await db.rpc("smsm_record_drawer_movement",{p_user_id:u.id,p_branch_id:b,p_drawer_key:drawer,p_movement_type:type,p_amount_minor:amount,p_description:description});
-      if(error)return reply({error:error.message||"تعذر تسجيل الحركة."},400);
+    if(path==="/maintenance-income"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor),description=String(x.description||"").trim();
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتسجيل صيانة في هذا الفرع."},403);
+      if(!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||!description||description.length>180)return reply({error:"راجع اسم عملية الصيانة والمبلغ."},400);
+      const {data,error}=await db.rpc("smsm_record_drawer_movement",{p_user_id:u.id,p_branch_id:b,p_drawer_key:"maintenance",p_movement_type:"deposit",p_amount_minor:amount,p_description:description});
+      if(error)return reply({error:error.message||"تعذر تسجيل إيراد الصيانة."},400);
+      return reply(data,201);
+    }
+    if(path==="/hassan-drawer-withdrawals"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor),drawer=String(x.drawer_key||""),description=String(x.description||"سحب من الدرج").trim()||"سحب من الدرج";
+      if(!["owner","system_manager"].includes(u.role))return reply({error:"سحب الأدراج من صلاحيات الإدارة فقط."},403);
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بالسحب من هذا الفرع."},403);
+      if(!["basic","accessory","transaction_profit","maintenance"].includes(drawer)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||description.length>180)return reply({error:"راجع الدرج والمبلغ وسبب السحب."},400);
+      const {data,error}=await db.rpc("smsm_record_drawer_movement",{p_user_id:u.id,p_branch_id:b,p_drawer_key:drawer,p_movement_type:"withdrawal",p_amount_minor:amount,p_description:description});
+      if(error)return reply({error:error.message||"تعذر السحب من الدرج."},400);
       return reply(data,201);
     }
     if(path==="/expenses"&&req.method==="POST"){
