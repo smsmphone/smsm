@@ -204,6 +204,19 @@ Deno.serve(async req => {
       const {data,error}=await db.from("purchases").select("id,branch_id,invoice_number,total_minor,paid_minor,note,created_at").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
       if(error)throw error;return reply({purchases:data||[]});
     }
+    if(path==="/basic-drawer-movements"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
+      const type=String(x.movement_type||""),description=String(x.description||"").trim();
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتسجيل حركة في هذا الفرع."},403);
+      if(!["deposit","withdrawal"].includes(type)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||!description||description.length>180)
+        return reply({error:"راجع نوع الحركة والمبلغ واسم الشخص أو المعاملة."},400);
+      const {error}=await db.from("cash_movements").insert({
+        id:uid(),branch_id:b,movement_type:type,amount_minor:amount,
+        description,drawer_key:"basic",created_by:u.id
+      });
+      if(error)throw error;
+      return reply({ok:true},201);
+    }
     if(path==="/expenses"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
       if(!b||!canBranch(u,b)||!["owner","system_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مصروف هذا الفرع."},403);
