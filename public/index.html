@@ -79,13 +79,6 @@
     <button class="primary" id="saveFinancial" style="width:100%;margin-top:12px">تسجيل المعاملة</button>
     <div id="financialMsg"></div>
   </div>
-  <div class="card" id="commissionSettingsCard">
-    <div class="title">العمولة الافتراضية</div>
-    <div class="muted">تُستخدم تلقائيًا عند فتح نوع المعاملة، ويمكن للموظف تغييرها بحرية قبل التسجيل.</div>
-    <label class="field">عمولة السحب بالجنيه</label><input id="defaultWithdrawalCommission" type="number" min="0" step="0.01">
-    <label class="field">عمولة الإيداع بالجنيه</label><input id="defaultDepositCommission" type="number" min="0" step="0.01">
-    <button class="soft" id="saveCommissionDefaults">حفظ العمولات الافتراضية</button><div id="commissionSettingsMsg"></div>
-  </div>
   <div class="card"><div class="title">آخر المعاملات</div><div id="financialList" class="muted">جاري التحميل...</div></div>
 </section>
 <section class="section" id="purchases">
@@ -116,19 +109,10 @@ function msg(id,text,ok=false){$(id).className=ok?"success":"error";$(id).textCo
 function showAuth(setup){$("auth").classList.remove("hidden");$("workspace").classList.add("hidden");$("setupFields").classList.toggle("hidden",!setup);$("loginFields").classList.toggle("hidden",setup);$("authTitle").textContent=setup?"إعداد النظام لأول مرة":"تسجيل الدخول";$("authHint").textContent=setup?"أنشئ حساب المؤسس. هذا الحساب وحده يملك إنشاء الفروع والحسابات والتحكم في الإعدادات العليا.":"أدخل بيانات حسابك للمتابعة."; }
 async function start(){try{const h=await api("/api/health",{},false);if(h.setup_required){sessionToken="";localStorage.removeItem("smsm_session");showAuth(true);return}if(!sessionToken){showAuth(false);return}try{const d=await api("/api/me");me=d.user;await enter()}catch(e){if(e.message.includes("تسجيل الدخول")||e.message.includes("الجلسة")){sessionToken="";localStorage.removeItem("smsm_session");showAuth(false);return}throw e}}catch(e){showAuth(false);$("authTitle").textContent="تعذر الاتصال";$("authHint").textContent="تعذر الوصول إلى خادم النظام. تحقق من الإنترنت ثم أعد المحاولة. ("+e.message+")"}}
 async function enter(){$("auth").classList.add("hidden");$("workspace").classList.remove("hidden");$("welcome").textContent="أهلاً، "+me.display_name;$("roleLabel").textContent=roleNames[me.role]||me.role;$("userline").textContent=me.display_name;
-$("tabBranches").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));$("tabUsers").classList.toggle("hidden",me.role==="employee");$("tabPurchases").classList.toggle("hidden",me.role==="employee");$("tabExpenses").classList.toggle("hidden",me.role==="employee");$("branchFormCard").classList.toggle("hidden",me.role!=="owner");$("userFormCard").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));$("provisionUsers").classList.toggle("hidden",me.role!=="owner");$("newRole").querySelector('option[value="system_manager"]').hidden=me.role!=="owner";if(me.role==="system_manager")$("newRole").value="employee";$("productFormCard").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));$("commissionSettingsCard").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));
-await loadBranches();await loadProducts();await loadUsers();await loadSummary();await loadSales();await loadPurchases();await loadExpenses();await loadFinancialCommissions();await loadFinancialTransactions()}
+$("tabBranches").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));$("tabUsers").classList.toggle("hidden",me.role==="employee");$("tabPurchases").classList.toggle("hidden",me.role==="employee");$("tabExpenses").classList.toggle("hidden",me.role==="employee");$("branchFormCard").classList.toggle("hidden",me.role!=="owner");$("userFormCard").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));$("provisionUsers").classList.toggle("hidden",me.role!=="owner");$("newRole").querySelector('option[value="system_manager"]').hidden=me.role!=="owner";if(me.role==="system_manager")$("newRole").value="employee";$("productFormCard").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));
+await loadBranches();await loadProducts();await loadUsers();await loadSummary();await loadSales();await loadPurchases();await loadExpenses();await loadFinancialTransactions()}
 
-async function loadFinancialCommissions(){
-  const d=await api("/api/financial-commissions");
-  const values={withdrawal:0,deposit:0};(d.commissions||[]).forEach(x=>values[x.transaction_type]=Number(x.commission_minor||0));
-  $("defaultWithdrawalCommission").value=(values.withdrawal/100).toFixed(2);
-  $("defaultDepositCommission").value=(values.deposit/100).toFixed(2);
-  applyFinancialDefault();
-}
-function applyFinancialDefault(){
-  const id=$("financialType").value==="withdrawal"?"defaultWithdrawalCommission":"defaultDepositCommission";
-  $("financialCommission").value=$(id).value||"0";
+function updateFinancialHint(){
   $("financialDrawerHint").textContent=$("financialType").value==="withdrawal"
     ?"قيمة السحب تخصم من درج الأساسي، والعمولة تضاف لدرج أرباح المعاملات."
     :"قيمة الإيداع تضاف إلى درج الأساسي، والعمولة تضاف لدرج أرباح المعاملات.";
@@ -172,7 +156,7 @@ $("addSaleItem").onclick=()=>{const pid=$("saleProduct").value,q=Number($("saleQ
 $("completeSale").onclick=async()=>{if(!saleCart.length){msg("saleMsg","أضف صنفًا واحدًا على الأقل.");return}try{const d=await api("/api/sales",{method:"POST",body:JSON.stringify({branch_id:activeBranch,items:saleCart,customer_name:$("saleCustomer").value,payment_method:$("salePayment").value,note:$("saleNote").value})});saleCart=[];$("saleCustomer").value="";$("saleNote").value="";renderSaleCart();msg("saleMsg","تم إصدار الفاتورة رقم "+d.invoice_number,true);await loadProducts();await loadSummary();await loadSales()}catch(e){msg("saleMsg",e.message)}};
 $("addProduct").onclick=async()=>{try{await api("/api/products",{method:"POST",body:JSON.stringify({name:$("productName").value,sku:$("productSku").value||null,barcode:$("productBarcode").value||null,price:Number($("productPrice").value||0)})});["productName","productSku","productBarcode","productPrice"].forEach(x=>$(x).value="");msg("productMsg","تم حفظ المنتج.",true);await loadProducts();await loadSummary()}catch(e){msg("productMsg",e.message)}};
 
-$("financialType").onchange=applyFinancialDefault;
+$("financialType").onchange=updateFinancialHint;
 $("saveFinancial").onclick=async()=>{
   const amount=Math.round(Number($("financialAmount").value)*100),commission=Math.round(Number($("financialCommission").value)*100);
   if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(commission)||commission<0){msg("financialMsg","أدخل قيمة معاملة صحيحة وعمولة صفر أو أكثر.");return}
@@ -182,17 +166,6 @@ $("saveFinancial").onclick=async()=>{
     msg("financialMsg","تم تسجيل المعاملة والعمولة بنجاح.",true);
     await loadFinancialTransactions();
   }catch(e){msg("financialMsg",e.message)}
-};
-$("saveCommissionDefaults").onclick=async()=>{
-  if(!["owner","system_manager"].includes(me.role))return;
-  try{
-    for(const [type,id] of [["withdrawal","defaultWithdrawalCommission"],["deposit","defaultDepositCommission"]]){
-      const amount=Math.round(Number($(id).value)*100);
-      if(!Number.isSafeInteger(amount)||amount<0)throw new Error("قيمة العمولة الافتراضية غير صحيحة.");
-      await api("/api/financial-commissions",{method:"PATCH",body:JSON.stringify({transaction_type:type,commission_minor:amount})});
-    }
-    msg("commissionSettingsMsg","تم حفظ العمولات الافتراضية.",true);applyFinancialDefault();
-  }catch(e){msg("commissionSettingsMsg",e.message)}
 };
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active")});
 start();
