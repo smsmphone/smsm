@@ -265,11 +265,15 @@ async function loadDailyReport(){
   const d=await api("/api/daily-report?branch_id="+encodeURIComponent(activeBranch)+"&from="+encodeURIComponent(start.toISOString())+"&to="+encodeURIComponent(end.toISOString()));
   $("dailyReportDateLabel").textContent=(branches.find(b=>b.id===activeBranch)?.name||"الفرع")+" · "+new Date(date+"T12:00:00").toLocaleDateString("ar-EG");
   $("dailyReport").innerHTML='<div class="report-grid">'+
-   '<div class="report-stat"><small>المبيعات</small><strong>'+reviewMoney(d.sales_minor)+'</strong></div>'+
+   '<div class="report-stat"><small>إجمالي المبيعات</small><strong>'+reviewMoney(d.sales_minor)+'</strong></div>'+
+   '<div class="report-stat"><small>تحصيل نقدي</small><strong>'+reviewMoney(d.cash_collected_minor)+'</strong></div>'+
+   '<div class="report-stat"><small>تحصيل بطاقة</small><strong>'+reviewMoney(d.card_collected_minor)+'</strong></div>'+
+   '<div class="report-stat"><small>تحصيل محفظة</small><strong>'+reviewMoney(d.wallet_collected_minor)+'</strong></div>'+
+   '<div class="report-stat"><small>مبيعات آجلة</small><strong>'+reviewMoney(d.credit_sales_minor)+'</strong></div>'+
    '<div class="report-stat"><small>المصروفات</small><strong>'+reviewMoney(d.expenses_minor)+'</strong></div>'+
    '<div class="report-stat"><small>عمولات المعاملات</small><strong>'+reviewMoney(d.commissions_minor)+'</strong></div>'+
    '<div class="report-stat"><small>عدد الفواتير</small><strong>'+Number(d.sales_count||0).toLocaleString("ar-EG")+'</strong></div>'+
-   '</div><div class="muted" style="margin-top:10px">عدد معاملات السحب والإيداع: '+Number(d.transactions_count||0).toLocaleString("ar-EG")+' · التقرير خاص بالفرع المحدد.</div>';
+   '</div><div class="muted" style="margin-top:10px">عدد معاملات السحب والإيداع: '+Number(d.transactions_count||0).toLocaleString("ar-EG")+' · التحصيل غير النقدي لا يدخل في رصيد الدرج الأساسي.</div>';
  }catch(e){$("dailyReport").textContent=e.message}
 }
 function setupSmartHome(){
