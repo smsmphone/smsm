@@ -27,6 +27,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate app files and JavaScript
+        run: |
+          cmp public/index.html index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("public/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline app script, found {len(scripts)}")
+          Path("/tmp/smsm-app.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/smsm-app.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
