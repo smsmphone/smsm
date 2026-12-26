@@ -130,7 +130,6 @@ Deno.serve(async req => {
       const x=await req.json();
       if(u.role==="owner"){if(t.id===u.id&&x.is_active===false)return reply({error:"لا يمكنك إيقاف حسابك الحالي."},400);if(t.role==="owner"&&t.id!==u.id)return reply({error:"لا يمكن تعديل حساب مؤسس آخر من هنا."},403);}
       else if(u.role==="system_manager"){if(t.role!=="employee")return reply({error:"غير مسموح بتعديل هذا الحساب."},403);}
-      else if(u.role==="employee"){if(t.branch_id!==u.branch_id||t.role!=="employee")return reply({error:"يمكنك إدارة موظفي فرعك فقط."},403);}
       else return reply({error:"غير مسموح."},403);
       const patch:any={};if(typeof x.is_active==="boolean")patch.is_active=x.is_active?1:0;
       if(u.role==="owner"&&x.role&&["system_manager","employee"].includes(x.role)){patch.role=x.role;patch.branch_id=x.role==="employee"?String(x.branch_id||t.branch_id||""):null;}
