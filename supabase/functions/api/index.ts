@@ -299,55 +299,6 @@ Deno.serve(async req => {
       if(error)throw error;
       return reply({transactions:data||[]});
     }
-    if(path==="/work-shifts"&&req.method==="GET"){
-      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
-      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة عهدة هذا الفرع."},403);
-      const [{data:active,error:ae},{data:previous,error:pe},{data:staff,error:se}] = await Promise.all([
-        db.from("work_shifts").select("id,branch_id,user_id,status,opening_cash_minor,started_at,opening_note").eq("branch_id",b).eq("status","active").maybeSingle(),
-        db.from("work_shifts").select("id,user_id,status,opening_cash_minor,closing_cash_minor,handover_to_user_id,started_at,ended_at,closing_note").eq("branch_id",b).eq("status","closed").order("ended_at",{ascending:false}).limit(1).maybeSingle(),
-        db.from("users").select("id,display_name,username").eq("branch_id",b).eq("role","employee").eq("is_active",1).order("display_name")
-      ]);
-      if(ae||pe||se)throw ae||pe||se;
-      let stock:any[]=[];
-      if(active){
-        const {data:rows,error}=await db.from("work_shift_stock").select("product_id,opening_quantity_milli,closing_quantity_milli").eq("shift_id",active.id);
-        if(error)throw error;
-        const ids=(rows||[]).map((z:any)=>z.product_id);
-        const {data:products,error:productError}=ids.length?await db.from("products").select("id,name").in("id",ids):{data:[],error:null};
-        if(productError)throw productError;
-        const names=new Map((products||[]).map((z:any)=>[z.id,z.name]));
-        stock=(rows||[]).map((z:any)=>({...z,products:{name:names.get(z.product_id)||"منتج"}}));
-      }
-      const userIds=[active?.user_id,previous?.user_id].filter(Boolean);
-      const {data:people,error:peopleError}=userIds.length?await db.from("users").select("id,display_name").in("id",userIds):{data:[],error:null};
-      if(peopleError)throw peopleError;
-      const peopleMap=new Map((people||[]).map((z:any)=>[z.id,z.display_name]));
-      return reply({active:active?{...active,users:{display_name:peopleMap.get(active.user_id)||"موظف"}}:null,previous:previous?{...previous,users:{display_name:peopleMap.get(previous.user_id)||"موظف"}}:null,staff:staff||[],stock});
-    }
-    if(path==="/work-shifts/open"&&req.method==="POST"){
-      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),cash=Number(x.opening_cash_minor);
-      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بفتح عهدة هذا الفرع."},403);
-      if(!Number.isSafeInteger(cash)||cash<0||cash>100000000000)return reply({error:"رصيد العهدة الافتتاحي غير صحيح."},400);
-      const {data,error}=await db.rpc("smsm_start_work_shift",{p_branch_id:b,p_user_id:u.id,p_opening_cash_minor:cash,p_opening_note:String(x.note||"")});
-      if(error)return reply({error:error.message||"تعذر فتح العهدة."},400);
-      return reply(data,201);
-    }
-    const shiftCloseId=path.startsWith("/work-shifts/")&&path.endsWith("/close")?path.slice(13,-6):"";
-    if(shiftCloseId&&req.method==="POST"){
-      const x=await req.json(),cash=Number(x.closing_cash_minor),b=String(x.branch_id||u.branch_id||"");
-      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بإغلاق عهدة هذا الفرع."},403);
-      if(!Number.isSafeInteger(cash)||cash<0||cash>100000000000||!Array.isArray(x.stock))return reply({error:"راجع رصيد النقدية وكميات المخزون."},400);
-      if(x.stock.length>1000)return reply({error:"عدد أصناف العهدة أكبر من المسموح."},400);
-      for(const item of x.stock){if(!item.product_id||!Number.isSafeInteger(Number(item.quantity_milli))||Number(item.quantity_milli)<0)return reply({error:"يوجد رصيد مخزون غير صحيح."},400);}
-      const {data:owned,error:oe}=await db.from("work_shifts").select("id,branch_id,user_id").eq("id",shiftCloseId).maybeSingle();
-      if(oe)throw oe;if(!owned||owned.branch_id!==b)return reply({error:"العهدة غير موجودة في هذا الفرع."},404);
-      if(owned.user_id!==u.id)return reply({error:"فقط الموظف صاحب العهدة يستطيع إغلاقها."},403);
-      const receiver=x.handover_to_user_id?String(x.handover_to_user_id):null;
-      if(receiver){const {data:target,error:te}=await db.from("users").select("id").eq("id",receiver).eq("branch_id",b).eq("role","employee").eq("is_active",1).maybeSingle();if(te)throw te;if(!target)return reply({error:"الموظف المستلم غير تابع لهذا الفرع."},400);}
-      const {data,error}=await db.rpc("smsm_close_work_shift",{p_shift_id:shiftCloseId,p_user_id:u.id,p_closing_cash_minor:cash,p_handover_to_user_id:receiver,p_closing_note:String(x.note||""),p_stock:x.stock});
-      if(error)return reply({error:error.message||"تعذر تسليم العهدة."},400);
-      return reply(data);
-    }
     if(path==="/cash-movements"&&req.method==="GET"){
       const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
       const from=params.get("from")||"",to=params.get("to")||"",type=params.get("movement_type")||"";
