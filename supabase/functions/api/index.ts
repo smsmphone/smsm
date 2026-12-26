@@ -176,11 +176,13 @@ Deno.serve(async req => {
     }
     if(path==="/products"&&req.method==="POST"){
       if(!["owner","system_manager"].includes(u.role))return reply({error:"إضافة المنتجات من صلاحية الإدارة."},403);
-      const x=await req.json(),name=String(x.name||"").trim(),price=Number(x.price);
-      if(!name||name.length>160||!Number.isFinite(price)||!Number.isSafeInteger(Math.round(price*100))||price<0)return reply({error:"اكتب اسم المنتج وسعرًا صحيحًا بالجنيه."},400);
+      const x=await req.json(),name=String(x.name||"").trim(),price=Number(x.price),quantity=Number(x.quantity),b=String(x.branch_id||u.branch_id||"");
+      if(!b||!canBranch(u,b))return reply({error:"حدد فرعًا مسموحًا."},403);
+      if(!name||name.length>160||!Number.isFinite(price)||!Number.isSafeInteger(Math.round(price*100))||price<0||!Number.isFinite(quantity)||quantity<0||quantity>10000000||!Number.isSafeInteger(Math.round(quantity*1000)))return reply({error:"اكتب اسم المنتج وسعرًا وكمية صحيحة."},400);
       const p={id:uid(),sku:null,barcode:null,name,category:x.category||null,default_price_minor:Math.round(price*100),is_active:1};
-      const {error}=await db.from("products").insert(p);if(error)return reply({error:"كود المنتج أو الباركود مستخدم بالفعل."},409);
-      return reply({ok:true,product:p},201);
+      const {data,error}=await db.rpc("smsm_create_product_with_stock",{p_id:p.id,p_name:name,p_price_minor:p.default_price_minor,p_branch_id:b,p_quantity_milli:Math.round(quantity*1000),p_user_id:u.id});
+      if(error){console.error("create product with stock failed",error);return reply({error:"تعذر حفظ المنتج وإضافته للمخزون. "+(error.message||"")},409);}
+      return reply({ok:true,product:p,inventory:data},201);
     }
     if(path==="/inventory/opening"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),pid=String(x.product_id||""),q=Number(x.quantity);
