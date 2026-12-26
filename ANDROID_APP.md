@@ -1,6 +1,9 @@
 # سمسم فون — Android
 
-تطبيق Android مستقل. الواجهة تعمل محليًا داخل التطبيق باستخدام AndroidX WebKit Asset Loader، وتتصل مباشرة بـ Supabase.
+تطبيق Android باسم «سمسم فون» يفتح نسخة النظام المنشورة على GitHub Pages داخل WebView آمن، لذلك يستخدم نفس الواجهة وقاعدة البيانات والصلاحيات الموجودة في نسخة الويب دون نسخ قديمة من الشاشة.
+
+## رابط النظام
+- https://smsmphone.github.io/smsm/
 
 ## Backend
 - Supabase project: xerzbwytlmarxueosaas
@@ -12,4 +15,4 @@ GitHub Actions يبني APK تجريبيًا عند تغيير ملفات Androi
 اسم الـ artifact: smsm-phone-debug-apk
 
 ## التوافق
-الحد الأدنى Android 6.0 (API 23)، باستخدام Java 17 وAndroid System WebView.
+الحد الأدنى Android 6.0 (API 23)، باستخدام Java 17 وAndroid System WebView. يتطلب اتصال إنترنت للوصول إلى النظام.
