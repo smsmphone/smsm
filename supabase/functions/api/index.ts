@@ -251,7 +251,7 @@ Deno.serve(async req => {
         items.push({product_id,quantity_milli:Math.round(quantity*1000)});
       }
       const method=String(x.payment_method||"cash");
-      if(!["cash","card","wallet","mixed","credit"].includes(method))return reply({error:"طريقة الدفع غير صحيحة."},400);
+      if(!["cash","credit"].includes(method))return reply({error:"المتاح حاليًا البيع النقدي أو الآجل فقط."},400);
       const {data,error}=await db.rpc("create_sale",{p_user_id:u.id,p_branch_id:b,p_payment_method:method,p_customer_name:String(x.customer_name||""),p_note:String(x.note||""),p_items:items});
       if(error){console.error("create_sale",error);return reply({error:error.message||"تعذر إتمام البيع."},400);}
       return reply(data,201);
