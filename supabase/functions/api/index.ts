@@ -1,0 +1,180 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const url = Deno.env.get("SUPABASE_URL")!;
+const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = createClient(url, key, { auth: { persistSession: false } });
+const enc = new TextEncoder();
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store"
+};
+const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: cors });
+const uid = () => crypto.randomUUID();
+const hash = async (s: string) => {
+  const b = await crypto.subtle.digest("SHA-256", enc.encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join("");
+};
+const passwordHash = async (p: string) => {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const k = await crypto.subtle.importKey("raw", enc.encode(p), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},k,256);
+  const b64=(v:Uint8Array)=>btoa(String.fromCharCode(...v));
+  return "pbkdf2$210000$"+b64(salt)+"$"+b64(new Uint8Array(bits));
+};
+const verifyPassword = async (p: string, stored: string) => {
+  const a=stored.split("$"); if(a.length!==4||a[0]!=="pbkdf2") return false;
+  try {
+    const salt=Uint8Array.from(atob(a[2]),c=>c.charCodeAt(0));
+    const k=await crypto.subtle.importKey("raw",enc.encode(p),"PBKDF2",false,["deriveBits"]);
+    const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:Number(a[1]),hash:"SHA-256"},k,256);
+    const b64=btoa(String.fromCharCode(...new Uint8Array(bits)));
+    return b64===a[3];
+  } catch { return false; }
+};
+const validUser=(s:string)=>/^[a-zA-Z0-9_.-]{3,40}$/.test(s||"");
+const pub=(u:any)=>({id:u.id,username:u.username,display_name:u.display_name,role:u.role,branch_id:u.branch_id,is_active:!!u.is_active});
+const manager=(u:any)=>["owner","business_manager"].includes(u.role);
+const canBranch=(u:any,b:string)=>manager(u)||u.branch_id===b;
+async function sessionUser(req:Request) {
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+  if(!token) return null;
+  const {data:s}=await db.from("app_sessions").select("user_id,expires_at").eq("token_hash",await hash(token)).maybeSingle();
+  if(!s||new Date(s.expires_at).getTime()<Date.now()) return null;
+  const {data:u}=await db.from("users").select("*").eq("id",s.user_id).eq("is_active",1).maybeSingle();
+  return u||null;
+}
+async function newSession(u:any) {
+  const token=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x=>x.toString(16).padStart(2,"0")).join("");
+  const expires=new Date(Date.now()+7*86400000).toISOString();
+  const {error}=await db.from("app_sessions").insert({token_hash:await hash(token),user_id:u.id,expires_at:expires});
+  if(error) throw error;
+  return token;
+}
+Deno.serve(async req => {
+  if(req.method==="OPTIONS") return new Response(null,{headers:cors});
+  const pathname=new URL(req.url).pathname;
+  const suffix=pathname.includes("/functions/v1/api")?pathname.split("/functions/v1/api")[1]:pathname;
+  const path=suffix.replace(/^\/api(?=\/|$)/,"")||"/";
+  try {
+    if(path==="/health"&&req.method==="GET"){
+      const {count,error}=await db.from("users").select("id",{count:"exact",head:true});
+      if(error) throw error;
+      return reply({ok:true,database:"connected",setup_required:count===0});
+    }
+    if(path==="/setup"&&req.method==="POST"){
+      const x=await req.json();
+      if(!String(x.display_name||"").trim()||!validUser(x.username)||typeof x.password!=="string"||x.password.length<10||x.password.length>200)
+        return reply({error:"اكتب الاسم واسم مستخدم صحيح وكلمة مرور 10 أحرف على الأقل."},400);
+      const {count,error:ce}=await db.from("users").select("id",{count:"exact",head:true});
+      if(ce) throw ce;
+      if((count||0)>0) return reply({error:"تم إعداد النظام بالفعل. سجّل الدخول."},409);
+      const u={id:uid(),username:x.username,display_name:String(x.display_name).trim(),password_hash:await passwordHash(x.password),role:"owner",branch_id:null,is_active:1};
+      const {error}=await db.from("users").insert(u); if(error) throw error;
+      return reply({ok:true,user:pub(u),token:await newSession(u)});
+    }
+    if(path==="/login"&&req.method==="POST"){
+      const x=await req.json();
+      const {data:u,error}=await db.from("users").select("*").eq("username",String(x.username||"")).maybeSingle();
+      if(error) throw error;
+      if(!u||!u.is_active||!(await verifyPassword(String(x.password||""),u.password_hash))) return reply({error:"اسم المستخدم أو كلمة المرور غير صحيحة."},401);
+      return reply({ok:true,user:pub(u),token:await newSession(u)});
+    }
+    if(path==="/logout"&&req.method==="POST"){
+      const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+      if(token) await db.from("app_sessions").delete().eq("token_hash",await hash(token));
+      return reply({ok:true});
+    }
+    const u=await sessionUser(req);
+    if(!u) return reply({error:"يلزم تسجيل الدخول."},401);
+    if(path==="/me"&&req.method==="GET") return reply({user:pub(u)});
+    if(path==="/branches"&&req.method==="GET"){
+      let q=db.from("branches").select("id,name,code,is_active,created_at").order("name");
+      if(!manager(u)) q=q.eq("id",u.branch_id);
+      const {data,error}=await q; if(error) throw error; return reply({branches:data});
+    }
+    if(path==="/branches"&&req.method==="POST"){
+      if(u.role!=="owner") return reply({error:"إنشاء الفروع من صلاحية المؤسس فقط."},403);
+      const x=await req.json(),name=String(x.name||"").trim(),code=String(x.code||"").trim().toUpperCase();
+      if(!name||name.length>100||!/^[A-Z0-9_-]{2,20}$/.test(code)) return reply({error:"اكتب اسم الفرع وكودًا من حرفين إلى 20 حرفًا."},400);
+      const b={id:uid(),name,code,is_active:1}; const {error}=await db.from("branches").insert(b);
+      if(error) return reply({error:"كود الفرع مستخدم بالفعل."},409); return reply({ok:true,branch:b},201);
+    }
+    if(path==="/users"&&req.method==="GET"){
+      if(u.role==="employee") return reply({error:"غير مسموح بعرض الحسابات."},403);
+      let q=db.from("users").select("id,username,display_name,role,branch_id,is_active,created_at").order("created_at",{ascending:false});
+      if(u.role==="branch_manager") q=q.eq("branch_id",u.branch_id).eq("role","employee");
+      const {data,error}=await q; if(error) throw error; return reply({users:data});
+    }
+    if(path==="/users"&&req.method==="POST"){
+      if(!["owner","business_manager","branch_manager"].includes(u.role)) return reply({error:"غير مسموح بإنشاء الحسابات."},403);
+      const x=await req.json(),role=x.role;
+      const allowed=u.role==="owner"?["business_manager","branch_manager","employee"]:u.role==="business_manager"?["branch_manager","employee"]:["employee"];
+      if(!String(x.display_name||"").trim()||!validUser(x.username)||typeof x.password!=="string"||x.password.length<10||!allowed.includes(role))
+        return reply({error:"راجع بيانات الحساب والدور وكلمة المرور (10 أحرف على الأقل)."},400);
+      const branch_id=u.role==="branch_manager"?u.branch_id:(["branch_manager","employee"].includes(role)?String(x.branch_id||""):null);
+      if(["branch_manager","employee"].includes(role)&&!branch_id)return reply({error:"يجب تحديد الفرع."},400);
+      if(branch_id){const {data:b}=await db.from("branches").select("id").eq("id",branch_id).eq("is_active",1).maybeSingle();if(!b)return reply({error:"الفرع غير موجود أو غير نشط."},400);}
+      const nu={id:uid(),username:x.username,display_name:String(x.display_name).trim(),password_hash:await passwordHash(x.password),role,branch_id,is_active:1};
+      const {error}=await db.from("users").insert(nu);if(error)return reply({error:"اسم المستخدم مستخدم بالفعل أو البيانات غير صالحة."},409);
+      return reply({ok:true,user:pub(nu)},201);
+    }
+    const um=path.match(/^\/users\/([\w-]+)$/);
+    if(um&&req.method==="PATCH"){
+      const {data:t}=await db.from("users").select("id,role,branch_id").eq("id",um[1]).maybeSingle();
+      if(!t)return reply({error:"الحساب غير موجود."},404);
+      const x=await req.json();
+      if(u.role==="owner"){if(t.id===u.id&&x.is_active===false)return reply({error:"لا يمكنك إيقاف حسابك الحالي."},400);if(t.role==="owner"&&t.id!==u.id)return reply({error:"لا يمكن تعديل حساب مؤسس آخر من هنا."},403);}
+      else if(u.role==="business_manager"){if(!["employee","branch_manager"].includes(t.role))return reply({error:"غير مسموح بتعديل هذا الحساب."},403);}
+      else if(u.role==="branch_manager"){if(t.branch_id!==u.branch_id||t.role!=="employee")return reply({error:"يمكنك إدارة موظفي فرعك فقط."},403);}
+      else return reply({error:"غير مسموح."},403);
+      const patch:any={};if(typeof x.is_active==="boolean")patch.is_active=x.is_active?1:0;
+      if(u.role==="owner"&&x.role&&["business_manager","branch_manager","employee"].includes(x.role)){patch.role=x.role;patch.branch_id=["branch_manager","employee"].includes(x.role)?String(x.branch_id||t.branch_id||""):null;}
+      if(Object.keys(patch).length){patch.updated_at=new Date().toISOString();const {error}=await db.from("users").update(patch).eq("id",t.id);if(error)throw error;}
+      return reply({ok:true});
+    }
+    if(path==="/products"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"حدد فرعًا مسموحًا."},403);
+      const {data:p,error}=await db.from("products").select("id,sku,barcode,name,category,default_price_minor,is_active").eq("is_active",1).order("name");if(error)throw error;
+      const {data:i,error:ie}=await db.from("inventory").select("product_id,quantity_milli").eq("branch_id",b);if(ie)throw ie;
+      const qty=new Map((i||[]).map(z=>[z.product_id,z.quantity_milli]));
+      return reply({products:(p||[]).map(z=>({...z,quantity_milli:qty.get(z.id)||0})),branch_id:b});
+    }
+    if(path==="/products"&&req.method==="POST"){
+      if(!["owner","business_manager"].includes(u.role))return reply({error:"إضافة المنتجات من صلاحية الإدارة."},403);
+      const x=await req.json(),name=String(x.name||"").trim(),price=Number(x.price);
+      if(!name||name.length>160||!Number.isSafeInteger(price)||price<0)return reply({error:"اكتب اسم المنتج وسعرًا صحيحًا بالجنيه."},400);
+      const p={id:uid(),sku:x.sku||null,barcode:x.barcode||null,name,category:x.category||null,default_price_minor:price*100,is_active:1};
+      const {error}=await db.from("products").insert(p);if(error)return reply({error:"كود المنتج أو الباركود مستخدم بالفعل."},409);
+      return reply({ok:true,product:p},201);
+    }
+    if(path==="/inventory/opening"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),pid=String(x.product_id||""),q=Number(x.quantity);
+      if(!b||!canBranch(u,b)||!["owner","business_manager","branch_manager"].includes(u.role))return reply({error:"غير مسموح بتعديل مخزون هذا الفرع."},403);
+      if(!pid||!Number.isFinite(q)||q<0||q>10000000)return reply({error:"الكمية غير صحيحة."},400);
+      const {data:p}=await db.from("products").select("id").eq("id",pid).eq("is_active",1).maybeSingle();if(!p)return reply({error:"المنتج غير موجود."},404);
+      const milli=Math.round(q*1000);
+      const {error}=await db.from("inventory").upsert({branch_id:b,product_id:pid,quantity_milli:milli,updated_at:new Date().toISOString()},{onConflict:"branch_id,product_id"});if(error)throw error;
+      const {error:me}=await db.from("stock_movements").insert({id:uid(),branch_id:b,product_id:pid,movement_type:"opening",quantity_milli:milli,note:"رصيد افتتاحي",created_by:u.id});if(me)throw me;
+      return reply({ok:true});
+    }
+    if(path==="/summary"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
+      const [{count:pc,error:pe},{count:sc,error:se},{data:s,error:saleErr}]=await Promise.all([
+        db.from("products").select("id",{count:"exact",head:true}).eq("is_active",1),
+        db.from("inventory").select("product_id",{count:"exact",head:true}).eq("branch_id",b).gt("quantity_milli",0),
+        db.from("sales").select("total_minor").eq("branch_id",b).eq("status","completed").gte("created_at",new Date(new Date().setHours(0,0,0,0)).toISOString())
+      ]);
+      if(pe||se||saleErr)throw pe||se||saleErr;
+      return reply({products:pc||0,stocked_products:sc||0,invoices_today:s?.length||0,sales_today_minor:(s||[]).reduce((a,z)=>a+Number(z.total_minor||0),0)});
+    }
+    return reply({error:"المسار غير موجود."},404);
+  } catch(e) {
+    console.error("SMSM API error",e);
+    return reply({error:"حدث خطأ داخلي. حاول مرة أخرى."},500);
+  }
+});
