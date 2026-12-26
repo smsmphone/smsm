@@ -324,7 +324,7 @@ function setupSmartHome(){
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("setupBtn").onclick=async()=>{try{const d=await api("/api/setup",{method:"POST",body:JSON.stringify({display_name:$("setupName").value,username:$("setupUser").value,password:$("setupPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
 $("loginBtn").onclick=async()=>{try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({username:$("loginUser").value,password:$("loginPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
-$("logoutBtn").onclick=async()=>{try{await api("/api/logout",{method:"POST"})}catch(e){}finally{me=null;clearSession();showAuth(false)}};
+$("logoutBtn").onclick=async()=>{try{await api("/api/logout",{method:"POST",body:JSON.stringify({refresh_token:refreshToken})})}catch(e){}finally{me=null;clearSession();showAuth(false)}};
 $("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];await loadProducts();await loadSales();await loadFinancialTransactions();await loadBranchReview();await loadMovementHistory();renderSaleCart();runSmartSearch();await loadDailyReport()};
 $("refreshReview").onclick=async()=>{await loadBranchReview();await loadMovementHistory()};
 $("filterMovements").onclick=loadMovementHistory;
