@@ -7,11 +7,11 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
-import androidx.activity.ComponentActivity;
+import android.app.Activity;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 
-public class MainActivity extends ComponentActivity {
+public class MainActivity extends Activity {
     private WebView webView;
     private WebViewAssetLoader assetLoader;
 
