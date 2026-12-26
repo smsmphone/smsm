@@ -121,13 +121,13 @@ Deno.serve(async req => {
       if(error) return reply({error:"كود الفرع مستخدم بالفعل."},409); return reply({ok:true,branch:b},201);
     }
     if(path==="/users"&&req.method==="GET"){
-      if(!["owner","system_manager"].includes(u.role)) return reply({error:"غير مسموح بعرض الحسابات."},403);
+      if(u.role!=="owner") return reply({error:"عرض الحسابات من صلاحية المؤسس فقط."},403);
       let q=db.from("users").select("id,username,display_name,role,branch_id,is_active,created_at").order("created_at",{ascending:false});
       
       const {data,error}=await q; if(error) throw error; return reply({users:data});
     }
     if(path==="/users"&&req.method==="POST"){
-      if(!["owner","system_manager"].includes(u.role)) return reply({error:"غير مسموح بإنشاء الحسابات."},403);
+      if(u.role!=="owner") return reply({error:"إدارة الحسابات من صلاحية المؤسس فقط."},403);
       const x=await req.json(),role=x.role;
       const allowed=u.role==="owner"?["system_manager","employee"]:["employee"];
       if(!String(x.display_name||"").trim()||!validUser(x.username)||typeof x.password!=="string"||x.password.length<10||!allowed.includes(role))
@@ -150,8 +150,7 @@ Deno.serve(async req => {
       if(!t)return reply({error:"الحساب غير موجود."},404);
       const x=await req.json();
       if(u.role==="owner"){if(t.id===u.id&&x.is_active===false)return reply({error:"لا يمكنك إيقاف حسابك الحالي."},400);if(t.role==="owner"&&t.id!==u.id)return reply({error:"لا يمكن تعديل حساب مؤسس آخر من هنا."},403);}
-      else if(u.role==="system_manager"){if(t.role!=="employee")return reply({error:"غير مسموح بتعديل هذا الحساب."},403);}
-      else return reply({error:"غير مسموح."},403);
+      else return reply({error:"إدارة الحسابات من صلاحية المؤسس فقط."},403);
       const patch:any={};if(typeof x.is_active==="boolean")patch.is_active=x.is_active?1:0;
       if(u.role==="owner"&&x.role&&["system_manager","employee"].includes(x.role)){patch.role=x.role;patch.branch_id=x.role==="employee"?String(x.branch_id||t.branch_id||""):null;}
       if(Object.keys(patch).length){patch.updated_at=new Date().toISOString();const {error}=await db.from("users").update(patch).eq("id",t.id);if(error)throw error;}
@@ -169,7 +168,7 @@ Deno.serve(async req => {
       if(!["owner","system_manager"].includes(u.role))return reply({error:"إضافة المنتجات من صلاحية الإدارة."},403);
       const x=await req.json(),name=String(x.name||"").trim(),price=Number(x.price);
       if(!name||name.length>160||!Number.isFinite(price)||!Number.isSafeInteger(Math.round(price*100))||price<0)return reply({error:"اكتب اسم المنتج وسعرًا صحيحًا بالجنيه."},400);
-      const p={id:uid(),sku:x.sku||null,barcode:x.barcode||null,name,category:x.category||null,default_price_minor:Math.round(price*100),is_active:1};
+      const p={id:uid(),sku:null,barcode:null,name,category:x.category||null,default_price_minor:Math.round(price*100),is_active:1};
       const {error}=await db.from("products").insert(p);if(error)return reply({error:"كود المنتج أو الباركود مستخدم بالفعل."},409);
       return reply({ok:true,product:p},201);
     }
@@ -193,9 +192,9 @@ Deno.serve(async req => {
         if(!it.product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000||!Number.isSafeInteger(cost)||cost<0)return reply({error:"راجع كميات وتكاليف الأصناف."},400);
         items.push({product_id:String(it.product_id),quantity_milli:Math.round(quantity*1000),unit_cost_minor:cost});
       }
-      const paid=Number(x.paid_minor||0);
+      const paid=0;
       if(!Number.isSafeInteger(paid)||paid<0)return reply({error:"قيمة المدفوع غير صحيحة."},400);
-      const {data,error}=await db.rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:"",p_invoice:String(x.invoice_number||""),p_note:String(x.note||""),p_paid:paid,p_items:items});
+      const {data,error}=await db.rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:"",p_invoice:"",p_note:String(x.note||""),p_paid:paid,p_items:items});
       if(error){console.error("purchase",error);return reply({error:error.message||"تعذر تسجيل المشتريات."},400);}
       return reply(data,201);
     }
