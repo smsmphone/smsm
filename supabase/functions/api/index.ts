@@ -116,8 +116,9 @@ Deno.serve(async req => {
     }
     if(path==="/logout"&&req.method==="POST"){
       const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
-      const x=await req.json();
-      const refreshToken=String(x.refresh_token||"");
+      let x:any={};
+      try { x=await req.json(); } catch { /* Missing or empty logout body: return a controlled 401 below. */ }
+      const refreshToken=String(x?.refresh_token||"");
       if(!token||refreshToken.length<20||refreshToken.length>4096)
         return reply({error:"تعذر إنهاء الجلسة. سجّل الدخول مرة أخرى."},401);
       const client=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
