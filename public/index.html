@@ -388,7 +388,7 @@ $("saveBasicDrawer").onclick=async()=>{
   }catch(e){msg("basicDrawerMsg",e.message)}
 };
 
-const actionConfirmations={completeSale:"تأكيد إتمام البيع وإصدار الفاتورة؟",saveFinancial:"تأكيد تسجيل معاملة السحب أو الإيداع؟",saveBasicDrawer:"تأكيد تسجيل حركة الدرج الأساسي؟",savePurchase:"تأكيد تسجيل المشتريات وإضافة الكميات للمخزون؟"};
+const actionConfirmations={completeSale:"تأكيد إتمام البيع وإصدار الفاتورة؟",saveFinancial:"تأكيد تسجيل معاملة السحب أو الإيداع؟",saveBasicDrawer:"تأكيد تسجيل حركة الدرج الأساسي؟"};
 ["completeSale","saveFinancial","saveBasicDrawer"].forEach(id=>{
  const b=$(id);if(!b)return;const original=b.onclick;
  b.onclick=async function(e){
