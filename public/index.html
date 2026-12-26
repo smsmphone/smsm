@@ -52,10 +52,10 @@
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">مراجعة الفرع</div><div class="muted" id="reviewBranchName">اختر الفرع لمراجعته</div></div><button class="soft" id="refreshReview">تحديث</button></div>
 <div class="notice">كل الأرقام تخص الفرع المختار فقط. الرصيد محسوب من الحركات المسجلة، ولا يغني عن إدخال رصيد افتتاحي بعد الجرد الفعلي.</div></div>
 <div class="drawer-grid" id="drawerReview"><div class="drawer-card"><small>الدرج الأساسي</small><strong>—</strong></div><div class="drawer-card"><small>درج الإكسسوارات</small><strong>—</strong></div><div class="drawer-card"><small>أرباح المعاملات</small><strong>—</strong></div></div>
-<div class="card"><div class="title">سجل الحركات</div><div class="row"><div><label class="field">من تاريخ</label><input id="movementFrom" type="date"></div><div><label class="field">إلى تاريخ</label><input id="movementTo" type="date"></div></div><label class="field">نوع الحركة</label><select id="movementType"><option value="">كل الحركات</option><option value="sale_income">مبيعات</option><option value="deposit">إيداع</option><option value="withdrawal">سحب</option><option value="expense">مصروف</option><option value="opening_balance">رصيد افتتاحي</option><option value="refund">مرتجع</option></select><button class="soft" id="filterMovements" style="width:100%;margin-top:10px">تطبيق الفلتر</button><div id="branchMovements" class="muted" style="margin-top:10px">جاري التحميل...</div></div>
+<div class="card"><div class="title">سجل الحركات</div><div class="row"><div><label class="field">من تاريخ</label><input id="movementFrom" type="date"></div><div><label class="field">إلى تاريخ</label><input id="movementTo" type="date"></div></div><label class="field">بحث في الحركات</label><input id="movementSearch" placeholder="اسم الموظف أو السبب أو المبلغ..."><label class="field">نوع الحركة</label><select id="movementType"><option value="">كل الحركات</option><option value="sale_income">مبيعات</option><option value="deposit">إيداع</option><option value="withdrawal">سحب</option><option value="expense">مصروف</option><option value="opening_balance">رصيد افتتاحي</option><option value="refund">مرتجع</option></select><button class="soft" id="filterMovements" style="width:100%;margin-top:10px">تطبيق الفلتر</button><div id="branchMovements" class="muted" style="margin-top:10px">جاري التحميل...</div></div>
 <div class="card"><div class="title">السحب والإيداع</div><div id="branchTransactions" class="muted">جاري التحميل...</div></div>
 </section>
-<section class="section active" id="overview"><div class="home-heading"><div><div class="home-kicker">لوحة متابعة النقدية</div><div class="home-title">ملخص الأدراج</div><div class="muted" id="homeBranchName">الفرع المحدد</div></div><button class="soft" id="refreshHome">تحديث الأرصدة</button></div><div class="home-total"><div><span>إجمالي أرصدة الأدراج الثلاثة</span><strong id="homeDrawerTotal">—</strong></div><span class="home-total-mark">جنيه مصري</span></div><div class="home-drawers" id="homeDrawerSummary"><div class="home-drawer"><span class="drawer-name">الدرج الأساسي</span><strong>—</strong><small>جاري تحميل الرصيد</small></div><div class="home-drawer"><span class="drawer-name">درج الإكسسوارات</span><strong>—</strong><small>جاري تحميل الرصيد</small></div><div class="home-drawer"><span class="drawer-name">أرباح المعاملات</span><strong>—</strong><small>جاري تحميل الرصيد</small></div></div><div class="home-footnote">الأرصدة مستقلة لكل فرع، ويتم تحديثها من الحركات المالية المسجلة.</div>
+<section class="section active" id="overview"><div class="home-heading"><div><div class="home-kicker">لوحة متابعة النقدية</div><div class="home-title">ملخص الأدراج</div><div class="muted" id="homeBranchName">الفرع المحدد</div></div><button class="soft" id="refreshHome">تحديث الأرصدة</button></div><div class="home-total"><div><span>إجمالي أرصدة الأدراج الثلاثة</span><strong id="homeDrawerTotal">—</strong></div><span class="home-total-mark">جنيه مصري</span></div><div class="home-drawers" id="homeDrawerSummary"><div class="home-drawer"><span class="drawer-name">الدرج الأساسي</span><strong>—</strong><small>جاري تحميل الرصيد</small></div><div class="home-drawer"><span class="drawer-name">درج الإكسسوارات</span><strong>—</strong><small>جاري تحميل الرصيد</small></div><div class="home-drawer"><span class="drawer-name">أرباح المعاملات</span><strong>—</strong><small>جاري تحميل الرصيد</small></div></div><div class="home-footnote">الأرصدة مستقلة لكل فرع، ويتم تحديثها من الحركات المالية المسجلة.</div><div id="homeDrawerAlerts" class="hidden"></div><div class="card"><div class="title">آخر حركات الفرع</div><div id="homeRecentMovements" class="muted">جاري التحميل...</div></div>
 <div class="card"><div class="title">العمليات السريعة</div><div class="quick-grid">
 <button class="quick-btn" data-go-tab="sales"><span>🧾</span><span>بيع جديد</span></button>
 <button class="quick-btn" data-go-tab="financial"><span>💸</span><span>سحب وإيداع</span></button>
@@ -187,6 +187,29 @@ async function loadFinancialTransactions(){
 }
 function reviewMoney(v){return (Number(v||0)/100).toLocaleString("ar-EG",{minimumFractionDigits:2,maximumFractionDigits:2})+" ج";}
 function reviewMovementLabel(t){return ({sale_income:"مبيعات",expense:"مصروف",deposit:"إيداع",withdrawal:"سحب",opening_balance:"رصيد افتتاحي",refund:"مرتجع"})[t]||t||"حركة";}
+function movementHtml(x){
+ const drawerName=({basic:"الأساسي",accessory:"الإكسسوارات",transaction_profit:"أرباح المعاملات"})[x.drawer_key]||"الأساسي";
+ const direction=["withdrawal","expense","refund"].includes(x.movement_type)?"خارج":"داخل";
+ return '<div class="review-line"><div><b>'+esc(reviewMovementLabel(x.movement_type))+' · '+esc(direction)+'</b><div class="muted">'+esc(x.description||"بدون سبب مسجل")+' · '+new Date(x.created_at).toLocaleString("ar-EG")+'</div><div class="muted">'+esc(drawerName)+' · المنفذ: '+esc(x.created_by_name||"غير محدد")+'</div></div><b>'+reviewMoney(x.amount_minor)+'</b></div>';
+}
+function renderHomeMovementHighlights(drawers,movements){
+ const negative=drawers.filter(x=>Number(x.balance_minor||0)<0);
+ const alertBox=$("homeDrawerAlerts");
+ if(negative.length){
+  alertBox.classList.remove("hidden");
+  alertBox.innerHTML='<div class="notice"><b>مراجعة مطلوبة:</b> يوجد رصيد سالب في '+negative.map(x=>esc(x.name)).join("، ")+'؛ راجع الحركات المسجلة.</div>';
+ }else{alertBox.classList.add("hidden");alertBox.innerHTML="";}
+ const latest=movements.slice(0,5);
+ $("homeRecentMovements").innerHTML=latest.length?latest.map(movementHtml).join(""):'<div class="empty">لا توجد حركات مسجلة لهذا الفرع حتى الآن.</div>';
+}
+function renderMovementHistory(movements){
+ const q=($("movementSearch")?.value||"").trim().toLowerCase();
+ const filtered=(movements||[]).filter(x=>{
+  const hay=[reviewMovementLabel(x.movement_type),x.description,x.created_by_name,x.amount_minor,({basic:"الأساسي",accessory:"الإكسسوارات",transaction_profit:"أرباح المعاملات"})[x.drawer_key]||"الأساسي"].join(" ").toLowerCase();
+  return !q||hay.includes(q);
+ });
+ $("branchMovements").innerHTML=filtered.length?filtered.map(movementHtml).join(""):'<div class="empty">لا توجد حركات مطابقة للبحث والفلاتر.</div>';
+}
 async function loadBranchReview(){
  if(!activeBranch)return;
  $("reviewBranchName").textContent=branches.find(b=>b.id===activeBranch)?.name||"الفرع المحدد";
@@ -198,7 +221,8 @@ async function loadBranchReview(){
   const drawerCards=orderedDrawers.map(x=>'<div class="home-drawer"><span class="drawer-name">'+esc(drawerNames[x.key]||x.name)+'</span><strong>'+reviewMoney(x.balance_minor)+'</strong><div class="drawer-flow"><span>داخل <b>'+reviewMoney(x.in_minor)+'</b></span><span>خارج <b>'+reviewMoney(x.out_minor)+'</b></span></div></div>').join("");
   $("homeBranchName").textContent=d.branch.name;$("homeDrawerSummary").innerHTML=drawerCards||'<div class="empty">لا توجد بيانات للأدراج.</div>';$("homeDrawerTotal").textContent=reviewMoney(orderedDrawers.reduce((sum,x)=>sum+Number(x.balance_minor||0),0));
   $("drawerReview").innerHTML=orderedDrawers.map(x=>'<div class="drawer-card"><small>'+esc(drawerNames[x.key]||x.name)+'</small><strong>'+reviewMoney(x.balance_minor)+'</strong><small>داخل: '+reviewMoney(x.in_minor)+' · خارج: '+reviewMoney(x.out_minor)+'</small></div>').join("");
-  $("branchMovements").innerHTML=d.recent_movements.length?d.recent_movements.map(x=>'<div class="review-line"><div><b>'+esc(reviewMovementLabel(x.movement_type))+'</b><div class="muted">'+esc(x.description||"بدون ملاحظات")+' · '+new Date(x.created_at).toLocaleString("ar-EG")+'</div><div class="muted">'+esc(({basic:"الأساسي",accessory:"الإكسسوارات",transaction_profit:"أرباح المعاملات"})[x.drawer_key]||"الأساسي")+'</div></div><b>'+reviewMoney(x.amount_minor)+'</b></div>').join(""):'<div class="empty">لا توجد حركات مسجلة لهذا الفرع حتى الآن.</div>';
+  renderHomeMovementHighlights(orderedDrawers,d.recent_movements||[]);
+  renderMovementHistory(cachedMovements);
   $("branchTransactions").innerHTML=d.financial_transactions.length?d.financial_transactions.map(x=>'<div class="review-line"><div><b>'+(x.transaction_type==="withdrawal"?"سحب":"إيداع")+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · عمولة '+reviewMoney(x.commission_minor)+'</div></div><b>'+reviewMoney(x.amount_minor)+'</b></div>').join(""):'<div class="empty">لا توجد معاملات سحب أو إيداع مسجلة.</div>';
  }catch(e){$("drawerReview").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("branchMovements").textContent="تعذر تحميل الحركات.";$("branchTransactions").textContent="تعذر تحميل المعاملات."}
 }
@@ -230,7 +254,7 @@ async function loadMovementHistory(){
  if(type)params.set("movement_type",type);
  try{
   const d=await api("/api/cash-movements?"+params.toString());cachedMovements=d.movements||[];
-  $("branchMovements").innerHTML=cachedMovements.length?cachedMovements.map(x=>'<div class="review-line"><div><b>'+esc(reviewMovementLabel(x.movement_type))+'</b><div class="muted">'+esc(x.description||"بدون ملاحظات")+' · '+new Date(x.created_at).toLocaleString("ar-EG")+'</div><div class="muted">'+esc(({basic:"الأساسي",accessory:"الإكسسوارات",transaction_profit:"أرباح المعاملات"})[x.drawer_key]||"الأساسي")+'</div></div><b>'+reviewMoney(x.amount_minor)+'</b></div>').join(""):'<div class="empty">لا توجد حركات مطابقة للفلاتر.</div>';
+  renderMovementHistory(cachedMovements);
   runSmartSearch();
  }catch(e){$("branchMovements").textContent=e.message}
 }
@@ -293,6 +317,7 @@ $("logoutBtn").onclick=async()=>{try{await api("/api/logout",{method:"POST"})}ca
 $("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];await loadProducts();await loadSales();await loadPurchases();await loadExpenses();await loadFinancialCommissions();await loadFinancialTransactions();await loadBranchReview();await loadMovementHistory();renderSaleCart();runSmartSearch();await loadDailyReport()};
 $("refreshReview").onclick=async()=>{await loadBranchReview();await loadMovementHistory()};
 $("filterMovements").onclick=loadMovementHistory;
+$("movementSearch").oninput=()=>renderMovementHistory(cachedMovements);
 $("refreshHome").onclick=async()=>{await loadBranchReview();runSmartSearch();await loadDailyReport()};
 $("addBranch").onclick=async()=>{try{await api("/api/branches",{method:"POST",body:JSON.stringify({name:$("branchName").value,code:$("branchCode").value})});$("branchName").value="";$("branchCode").value="";msg("branchMsg","تم حفظ الفرع.",true);await loadBranches()}catch(e){msg("branchMsg",e.message)}};
 $("newRole").onchange=()=>$("newBranchWrap").classList.toggle("hidden",!["employee","employee"].includes($("newRole").value));
