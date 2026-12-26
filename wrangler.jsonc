@@ -7,5 +7,12 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "smsmdatabase",
+      "database_id": "0ddd0ea1-e21d-497e-8edb-d33b50002f64"
+    }
+  ]
 }
