@@ -34,7 +34,7 @@
 <div class="stat"><small>مبيعات اليوم</small><strong id="statSales">—</strong></div>
 </div>
 <nav class="tabs">
-<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">السحب والإيداع</button><button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
+<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">السحب والإيداع</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
 </nav>
 <section class="section" id="review">
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">مراجعة الفرع</div><div class="muted" id="reviewBranchName">اختر الفرع لمراجعته</div></div><button class="soft" id="refreshReview">تحديث</button></div>
@@ -86,6 +86,9 @@
     <button class="primary" id="saveFinancial" style="width:100%;margin-top:12px">تسجيل المعاملة</button>
     <div id="financialMsg"></div>
   </div>
+  <div class="card"><div class="title">آخر المعاملات</div><div id="financialList" class="muted">جاري التحميل...</div></div>
+</section>
+<section class="section" id="basicDrawer">
   <div class="card">
     <div class="title">إيداع أو سحب من الدرج الأساسي</div>
     <label class="field">نوع الحركة</label>
@@ -97,7 +100,6 @@
     <button class="primary" id="saveBasicDrawer" style="width:100%;margin-top:12px">تسجيل الحركة</button>
     <div id="basicDrawerMsg"></div>
   </div>
-  <div class="card"><div class="title">آخر المعاملات</div><div id="financialList" class="muted">جاري التحميل...</div></div>
 </section>
 <section class="section" id="purchases">
 <div class="card"><div class="title">تسجيل مشتريات وإضافة للمخزون</div>
