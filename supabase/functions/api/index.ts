@@ -175,31 +175,15 @@ Deno.serve(async req => {
       }
       const paid=Number(x.paid_minor||0);
       if(!Number.isSafeInteger(paid)||paid<0)return reply({error:"قيمة المدفوع غير صحيحة."},400);
-      const {data,error}=await db.rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:String(x.supplier_name||""),p_invoice:String(x.invoice_number||""),p_note:String(x.note||""),p_paid:paid,p_items:items});
+      const {data,error}=await db.rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:"",p_invoice:String(x.invoice_number||""),p_note:String(x.note||""),p_paid:paid,p_items:items});
       if(error){console.error("purchase",error);return reply({error:error.message||"تعذر تسجيل المشتريات."},400);}
       return reply(data,201);
     }
     if(path==="/purchases"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
-      const {data,error}=await db.from("purchases").select("id,branch_id,supplier_name,invoice_number,total_minor,paid_minor,note,created_at").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
+      const {data,error}=await db.from("purchases").select("id,branch_id,invoice_number,total_minor,paid_minor,note,created_at").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
       if(error)throw error;return reply({purchases:data||[]});
-    }
-    if(path==="/transfers"&&req.method==="POST"){
-      if(!["owner","business_manager"].includes(u.role))return reply({error:"التحويل بين الفروع من صلاحية المؤسس ومدير النشاط فقط."},403);
-      const x=await req.json(),from=String(x.from_branch_id||""),to=String(x.to_branch_id||"");
-      if(!from||!to||from===to)return reply({error:"حدد فرعين مختلفين."},400);
-      if(!Array.isArray(x.items)||!x.items.length||x.items.length>100)return reply({error:"أضف أصناف التحويل."},400);
-      const items=[];
-      for(const it of x.items){const quantity=Number(it.quantity);if(!it.product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000)return reply({error:"راجع أصناف وكميات التحويل."},400);items.push({product_id:String(it.product_id),quantity_milli:Math.round(quantity*1000)});}
-      const {data,error}=await db.rpc("smsm_transfer_stock",{p_from:from,p_to:to,p_user:u.id,p_note:String(x.note||""),p_items:items});
-      if(error){console.error("transfer",error);return reply({error:error.message||"تعذر تنفيذ التحويل."},400);}
-      return reply(data,201);
-    }
-    if(path==="/transfers"&&req.method==="GET"){
-      if(!["owner","business_manager"].includes(u.role))return reply({error:"عرض التحويلات بين الفروع للإدارة فقط."},403);
-      const {data,error}=await db.from("stock_transfers").select("id,from_branch_id,to_branch_id,status,note,created_at").order("created_at",{ascending:false}).limit(100);
-      if(error)throw error;return reply({transfers:data||[]});
     }
     if(path==="/expenses"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
