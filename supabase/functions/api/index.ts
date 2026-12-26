@@ -313,7 +313,15 @@ Deno.serve(async req => {
       if(end)query=query.lt("created_at",dbUtcText(end));
       if(type)query=query.eq("movement_type",type);
       const {data,error}=await query;if(error)throw error;
-      return reply({movements:data||[],branch_id:b});
+      const movements=data||[];
+      const creatorIds=[...new Set(movements.map(x=>x.created_by).filter(Boolean))];
+      let creatorNames:Record<string,string>={};
+      if(creatorIds.length){
+        const {data:creators,error:ce}=await db.from("users").select("id,display_name").in("id",creatorIds);
+        if(ce)throw ce;
+        creatorNames=Object.fromEntries((creators||[]).map(x=>[x.id,x.display_name]));
+      }
+      return reply({movements:movements.map(x=>({...x,created_by_name:creatorNames[x.created_by]||null})),branch_id:b});
     }
     if(path==="/daily-report"&&req.method==="GET"){
       const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
@@ -369,14 +377,22 @@ Deno.serve(async req => {
         offset+=1000;
       }
       const {data:recent,error:re}=await db.from("cash_movements")
-        .select("id,movement_type,amount_minor,description,drawer_key,created_at")
+        .select("id,movement_type,amount_minor,description,drawer_key,created_at,created_by")
         .eq("branch_id",b).order("created_at",{ascending:false}).limit(30);
       if(re)throw re;
+      const recentRows=recent||[];
+      const creatorIds=[...new Set(recentRows.map(x=>x.created_by).filter(Boolean))];
+      let creatorNames:Record<string,string>={};
+      if(creatorIds.length){
+        const {data:creators,error:ce}=await db.from("users").select("id,display_name").in("id",creatorIds);
+        if(ce)throw ce;
+        creatorNames=Object.fromEntries((creators||[]).map(x=>[x.id,x.display_name]));
+      }
       const {data:transactions,error:te}=await db.from("financial_transactions")
         .select("id,transaction_type,amount_minor,commission_minor,note,created_at")
         .eq("branch_id",b).order("created_at",{ascending:false}).limit(20);
       if(te)throw te;
-      return reply({branch,drawers:Object.values(totals),recent_movements:recent||[],financial_transactions:transactions||[]});
+      return reply({branch,drawers:Object.values(totals),recent_movements:recentRows.map(x=>({...x,created_by_name:creatorNames[x.created_by]||null})),financial_transactions:transactions||[]});
     }
     if(path==="/summary"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
