@@ -271,7 +271,7 @@ Deno.serve(async req => {
     }
     const saleItemsMatch=path.match(/^\/sales\/([^/]+)\/items$/);
     if(saleItemsMatch&&req.method==="GET"){
-      const {data:sale,error:se}=await db.from("sales").select("id,branch_id,invoice_number,status,total_minor").eq("id",saleItemsMatch[1]).maybeSingle();
+      const {data:sale,error:se}=await db.from("sales").select("id,branch_id,invoice_number,status,total_minor,customer_name,note").eq("id",saleItemsMatch[1]).maybeSingle();
       if(se)throw se;if(!sale||!canBranch(u,sale.branch_id))return reply({error:"الفاتورة غير موجودة أو غير مسموح."},404);
       const {data:items,error}=await db.from("sale_items").select("id,product_id,product_name_snapshot,quantity_milli,unit_price_minor,line_total_minor").eq("sale_id",sale.id);
       if(error)throw error;
