@@ -164,7 +164,7 @@ Deno.serve(async req => {
     }
     if(path==="/purchases"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
-      if(!b||!canBranch(u,b)||!["owner","system_manager","employee"].includes(u.role))return reply({error:"غير مسموح بتسجيل مشتريات هذا الفرع."},403);
+      if(!b||!canBranch(u,b)||!["owner","system_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مشتريات هذا الفرع."},403);
       if(!Array.isArray(x.items)||!x.items.length||x.items.length>100)return reply({error:"أضف أصناف المشتريات."},400);
       const items=[];
       for(const it of x.items){
@@ -186,7 +186,7 @@ Deno.serve(async req => {
     }
     if(path==="/expenses"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
-      if(!b||!canBranch(u,b)||!["owner","system_manager","employee"].includes(u.role))return reply({error:"غير مسموح بتسجيل مصروف هذا الفرع."},403);
+      if(!b||!canBranch(u,b)||!["owner","system_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مصروف هذا الفرع."},403);
       if(!Number.isSafeInteger(amount)||amount<=0)return reply({error:"أدخل قيمة مصروف صحيحة."},400);
       const {error}=await db.from("cash_movements").insert({id:uid(),branch_id:b,movement_type:"expense",amount_minor:amount,description:String(x.description||"مصروف"),created_by:u.id});
       if(error)throw error;return reply({ok:true},201);
