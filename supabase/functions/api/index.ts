@@ -161,6 +161,28 @@ Deno.serve(async req => {
       const {error:me}=await db.from("stock_movements").insert({id:uid(),branch_id:b,product_id:pid,movement_type:"opening",quantity_milli:milli,note:"رصيد افتتاحي",created_by:u.id});if(me)throw me;
       return reply({ok:true});
     }
+    if(path==="/sales"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بالبيع في هذا الفرع."},403);
+      if(!Array.isArray(x.items)||x.items.length===0||x.items.length>100)return reply({error:"أضف المنتجات إلى الفاتورة."},400);
+      const items=[];
+      for(const item of x.items){
+        const product_id=String(item.product_id||""),quantity=Number(item.quantity);
+        if(!product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000)return reply({error:"راجع المنتجات والكميات."},400);
+        items.push({product_id,quantity_milli:Math.round(quantity*1000)});
+      }
+      const method=String(x.payment_method||"cash");
+      if(!["cash","card","wallet","mixed","credit"].includes(method))return reply({error:"طريقة الدفع غير صحيحة."},400);
+      const {data,error}=await db.rpc("create_sale",{p_user_id:u.id,p_branch_id:b,p_payment_method:method,p_customer_name:String(x.customer_name||""),p_note:String(x.note||""),p_items:items});
+      if(error){console.error("create_sale",error);return reply({error:error.message||"تعذر إتمام البيع."},400);}
+      return reply(data,201);
+    }
+    if(path==="/sales"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
+      const {data,error}=await db.from("sales").select("id,invoice_number,total_minor,paid_minor,payment_method,customer_name,created_at,status").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
+      if(error)throw error;return reply({sales:data||[]});
+    }
     if(path==="/summary"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
