@@ -15,16 +15,37 @@ async function createAuthAccount(input: { username: string; password: string; di
   const username = input.username.toLowerCase();
   const { data, error } = await db.auth.admin.createUser({
     email: authEmail(username), password: input.password, email_confirm: true,
-    user_metadata: { username, display_name: input.display_name, smsm_role: input.role, smsm_branch_id: input.branch_id },
-    app_metadata: { smsm_role: input.role, smsm_branch_id: input.branch_id }
+    user_metadata: { username, display_name: input.display_name }
   });
   if (error || !data.user) throw error || new Error("تعذر إنشاء حساب المصادقة.");
-  const { data: profile, error: profileError } = await db.from("users").select("*").eq("id", data.user.id).single();
-  if (profileError || !profile) {
+
+  try {
+    // Supabase Auth createUser writes user_metadata; assign trusted app_metadata
+    // in a separate admin operation before creating the application's profile.
+    const { error: metadataError } = await db.auth.admin.updateUserById(data.user.id, {
+      app_metadata: {
+        ...(data.user.app_metadata || {}),
+        smsm_role: input.role,
+        smsm_branch_id: input.branch_id
+      }
+    });
+    if (metadataError) throw metadataError;
+
+    const { data: profile, error: profileError } = await db.from("users").insert({
+      id: data.user.id,
+      username,
+      display_name: input.display_name,
+      password_hash: "supabase-auth",
+      role: input.role,
+      branch_id: input.branch_id,
+      is_active: 1
+    }).select("*").single();
+    if (profileError || !profile) throw profileError || new Error("تعذر إنشاء ملف الحساب.");
+    return profile;
+  } catch (cause) {
     await db.auth.admin.deleteUser(data.user.id);
-    throw profileError || new Error("تعذر إنشاء ملف الحساب.");
+    throw cause;
   }
-  return profile;
 }
 const cors = {
   "Access-Control-Allow-Origin": "*",
