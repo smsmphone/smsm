@@ -348,6 +348,27 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر تسليم العهدة."},400);
       return reply(data);
     }
+    if(path==="/daily-report"&&req.method==="GET"){
+      const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
+      const from=params.get("from")||"",to=params.get("to")||"";
+      const start=new Date(from),end=new Date(to);
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة هذا الفرع."},403);
+      if(!from||!to||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||end-start>25*60*60*1000)
+        return reply({error:"فترة التقرير غير صحيحة."},400);
+      const [{data:sales,error:se},{data:expenses,error:ee},{data:transactions,error:te}]=await Promise.all([
+        db.from("sales").select("id,total_minor").eq("branch_id",b).eq("status","completed").gte("created_at",start.toISOString()).lt("created_at",end.toISOString()),
+        db.from("cash_movements").select("id,amount_minor").eq("branch_id",b).eq("movement_type","expense").gte("created_at",start.toISOString()).lt("created_at",end.toISOString()),
+        db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).gte("created_at",start.toISOString()).lt("created_at",end.toISOString())
+      ]);
+      if(se||ee||te)throw se||ee||te;
+      return reply({
+        branch_id:b,sales_count:(sales||[]).length,
+        sales_minor:(sales||[]).reduce((sum,x)=>sum+Number(x.total_minor||0),0),
+        expenses_minor:(expenses||[]).reduce((sum,x)=>sum+Number(x.amount_minor||0),0),
+        transactions_count:(transactions||[]).length,
+        commissions_minor:(transactions||[]).reduce((sum,x)=>sum+Number(x.commission_minor||0),0)
+      });
+    }
     if(path==="/branch-review"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة هذا الفرع."},403);
