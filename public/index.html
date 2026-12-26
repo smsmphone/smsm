@@ -282,11 +282,13 @@ $("saveBasicDrawer").onclick=async()=>{
   }catch(e){msg("basicDrawerMsg",e.message)}
 };
 $("shiftOpenBtn").onclick=async()=>{
+ if($("shiftOpeningCash").value.trim()===""){msg("shiftOpenMsg","اكتب النقدية التي استلمتها لفتح العهدة.");return}
  const cash=Math.round(Number($("shiftOpeningCash").value)*100);
  if(!Number.isSafeInteger(cash)||cash<0){msg("shiftOpenMsg","اكتب قيمة نقدية صحيحة.");return}
  try{await api("/api/work-shifts/open",{method:"POST",body:JSON.stringify({branch_id:activeBranch,opening_cash_minor:cash,note:$("shiftOpeningNote").value})});msg("shiftOpenMsg","تم فتح العهدة وبدء الشيفت بنجاح.",true);await loadWorkShift()}catch(e){msg("shiftOpenMsg",e.message)}
 };
 $("shiftCloseBtn").onclick=async()=>{
+ if($("shiftClosingCash").value.trim()===""){msg("shiftCloseMsg","اكتب النقدية الموجودة فعليًا قبل التسليم.");return}
  const cash=Math.round(Number($("shiftClosingCash").value)*100);
  const inputs=[...document.querySelectorAll("[data-shift-stock]")];
  const stock=[];
