@@ -46,8 +46,8 @@
 <div class="row" id="branchPickerWrap" style="margin-bottom:12px"><select id="branchPicker" aria-label="الفرع"></select></div>
 
 <nav class="tabs">
-<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">السحب والإيداع</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button> <button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
-</nav>
+<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">إنشاء المعاملات</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="maintenance">الصيانة</button><button data-tab="hassanWithdraw" id="tabHassanWithdraw">سحب من الدرج</button><button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
+ </nav>
 <section class="section" id="review">
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">مراجعة الفرع</div><div class="muted" id="reviewBranchName">اختر الفرع لمراجعته</div></div><button class="soft" id="refreshReview">تحديث</button></div>
 <div class="notice">كل الأرقام تخص الفرع المختار فقط. الرصيد محسوب من الحركات المسجلة، ولا يغني عن إدخال رصيد افتتاحي بعد الجرد الفعلي.</div></div>
@@ -59,7 +59,7 @@
 <div class="card"><div class="title">العمليات السريعة</div><div class="quick-grid">
 <button class="quick-btn" data-go-tab="sales"><span>🧾</span><span>بيع جديد</span></button>
 <button class="quick-btn" data-go-tab="financial"><span>💸</span><span>سحب وإيداع</span></button>
-<button class="quick-btn" data-go-tab="basicDrawer"><span>💰</span><span>حركة الدرج</span></button>
+<button class="quick-btn" data-go-tab="maintenance"><span>🛠️</span><span>عمليات الصيانة</span></button><button class="quick-btn" data-go-tab="hassanWithdraw" data-manager-only="1"><span>💸</span><span>سحب من الدرج</span></button>
 
 <button class="quick-btn" data-go-tab="products"><span>📦</span><span>المنتجات</span></button>
 <button class="quick-btn" data-go-tab="review"><span>📊</span><span>مراجعة الفرع</span></button>
@@ -113,7 +113,6 @@
   <div class="card"><div class="title">آخر المعاملات</div><div id="financialList" class="muted">جاري التحميل...</div></div>
 </section>
 <section class="section" id="basicDrawer">
-<div class="card"><div class="title">حركة أي درج</div><label class="field">الدرج</label><select id="drawerMoveKey"><option value="basic">الدرج الأساسي</option><option value="accessory">درج الإكسسوارات</option><option value="transaction_profit">أرباح المعاملات</option><option value="maintenance">درج الصيانة</option></select><label class="field">نوع الحركة</label><select id="drawerMoveType"><option value="deposit">إيداع</option><option value="withdrawal">سحب من الدرج</option></select><label class="field">المبلغ بالجنيه</label><input id="drawerMoveAmount" type="number" min="0.01" step="0.01" placeholder="0.00"><label class="field">اسم العملية أو الشخص</label><input id="drawerMoveDescription" maxlength="180" placeholder="مثال: صيانة شاشة - عميل أحمد"><button class="primary" id="saveDrawerMove" style="width:100%;margin-top:10px">تسجيل الحركة</button><div id="drawerMoveMsg"></div></div>
   <div class="card">
     <div class="title">إيداع أو سحب من الدرج الأساسي</div>
     <label class="field">نوع الحركة</label>
@@ -125,6 +124,13 @@
     <button class="primary" id="saveBasicDrawer" style="width:100%;margin-top:12px">تسجيل الحركة</button>
     <div id="basicDrawerMsg"></div>
   </div>
+</section>
+<section class="section" id="maintenance">
+ <div class="card"><div class="title">درج الصيانة</div><div class="muted">سجل قيمة كل عملية صيانة باسمها، وتضاف تلقائيًا إلى درج الصيانة الخاص بالفرع الحالي.</div><label class="field">اسم عملية الصيانة أو العميل</label><input id="maintenanceDescription" maxlength="180" placeholder="مثال: تغيير شاشة — أحمد"><label class="field">قيمة الصيانة بالجنيه</label><input id="maintenanceAmount" type="number" min="0.01" step="0.01" placeholder="0.00"><button class="primary" id="saveMaintenance" style="width:100%;margin-top:12px">تسجيل إيراد الصيانة</button><div id="maintenanceMsg"></div></div>
+ <div class="card"><div class="title">اختصارات الصيانة</div><div class="quick-grid"><button class="quick-btn" data-go-tab="review"><span>📋</span><span>مراجعة الحركات</span></button><button class="quick-btn" data-go-tab="hassanWithdraw" data-manager-only="1"><span>💸</span><span>سحب من درج الصيانة</span></button></div></div>
+</section>
+<section class="section" id="hassanWithdraw">
+ <div class="card"><div class="title">سحب من الدرج</div><div class="muted">تبويب إداري منفصل عن إنشاء معاملات السحب والإيداع. اختر الدرج وسجّل المبلغ وسبب السحب.</div><label class="field">الدرج</label><select id="hassanDrawerKey"><option value="basic">الدرج الأساسي</option><option value="accessory">درج الإكسسوارات</option><option value="transaction_profit">أرباح المعاملات</option><option value="maintenance">درج الصيانة</option></select><label class="field">المبلغ بالجنيه</label><input id="hassanWithdrawAmount" type="number" min="0.01" step="0.01" placeholder="0.00"><label class="field">اسم الشخص أو سبب السحب (اختياري)</label><input id="hassanWithdrawDescription" maxlength="180" placeholder="مثال: سحب يومي"><button class="primary" id="saveHassanWithdraw" style="width:100%;margin-top:12px">تأكيد السحب من الدرج</button><div id="hassanWithdrawMsg"></div></div>
 </section>
 <section class="section" id="purchases">
 <div class="card"><div class="title">تسجيل مشتريات وإضافة للمخزون</div>
@@ -223,7 +229,7 @@ async function loadBranchReview(){
   const drawerCards=orderedDrawers.map(x=>'<div class="home-drawer" data-open-drawer="'+x.key+'" role="button" tabindex="0" style="cursor:pointer"><span class="drawer-name">'+esc(drawerNames[x.key]||x.name)+'</span><strong>'+reviewMoney(x.balance_minor)+'</strong><div class="drawer-flow"><span>داخل <b>'+reviewMoney(x.in_minor)+'</b></span><span>خارج <b>'+reviewMoney(x.out_minor)+'</b></span></div><small>اضغط لفتح عمليات الدرج</small></div>').join("");
   $("homeBranchName").textContent=d.branch.name;$("homeDrawerSummary").innerHTML=drawerCards||'<div class="empty">لا توجد بيانات للأدراج.</div>';$("homeDrawerTotal").textContent=reviewMoney(orderedDrawers.reduce((sum,x)=>sum+Number(x.balance_minor||0),0));
   $("drawerReview").innerHTML=orderedDrawers.map(x=>'<div class="drawer-card"><small>'+esc(drawerNames[x.key]||x.name)+'</small><strong>'+reviewMoney(x.balance_minor)+'</strong><small>داخل: '+reviewMoney(x.in_minor)+' · خارج: '+reviewMoney(x.out_minor)+'</small></div>').join("");
-  $("homeDrawerSummary").querySelectorAll("[data-open-drawer]").forEach(card=>{const open=()=>{switchTab("basicDrawer");$("drawerMoveKey").value=card.dataset.openDrawer;$("drawerMoveType").value=card.dataset.openDrawer==="maintenance"?"deposit":"withdrawal";$("drawerMoveDescription").placeholder=card.dataset.openDrawer==="maintenance"?"اسم عملية الصيانة والعميل":"اسم الشخص أو سبب الحركة";};card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}})});
+  $("homeDrawerSummary").querySelectorAll("[data-open-drawer]").forEach(card=>{const open=()=>{const key=card.dataset.openDrawer;switchTab(key==="maintenance"?"maintenance":key==="basic"?"basicDrawer":key==="accessory"?"sales":"financial");};card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}})});
   renderHomeMovementHighlights(orderedDrawers,d.recent_movements||[]);
   renderMovementHistory(cachedMovements);
   $("branchTransactions").innerHTML=d.financial_transactions.length?d.financial_transactions.map(x=>'<div class="review-line"><div><b>'+(x.transaction_type==="withdrawal"?"سحب":"إيداع")+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · عمولة '+reviewMoney(x.commission_minor)+' · '+esc(x.note||"بدون ملاحظات")+'</div><button class="soft small" data-edit-financial="'+x.id+'">تعديل المعاملة</button></div><b>'+reviewMoney(x.amount_minor)+'</b></div>').join(""):'<div class="empty">لا توجد معاملات سحب أو إيداع مسجلة.</div>';
@@ -384,14 +390,16 @@ $("saveFinancial").onclick=async()=>{
 };
 
 
-$("saveDrawerMove").onclick=async()=>{
- const amount=Math.round(Number($("drawerMoveAmount").value)*100),description=$("drawerMoveDescription").value.trim();
- if(!Number.isSafeInteger(amount)||amount<=0||!description){msg("drawerMoveMsg","اكتب مبلغًا واسم العملية.");return}
- try{
-  await api("/api/drawer-movements",{method:"POST",body:JSON.stringify({branch_id:activeBranch,drawer_key:$("drawerMoveKey").value,movement_type:$("drawerMoveType").value,amount_minor:amount,description})});
-  $("drawerMoveAmount").value="";$("drawerMoveDescription").value="";
-  msg("drawerMoveMsg","تم تسجيل الحركة.",true);await loadBranchReview();await loadDailyReport();
- }catch(e){msg("drawerMoveMsg",e.message)}
+$("saveMaintenance").onclick=async()=>{
+ const amount=Math.round(Number($("maintenanceAmount").value)*100),description=$("maintenanceDescription").value.trim();
+ if(!Number.isSafeInteger(amount)||amount<=0||!description){msg("maintenanceMsg","اكتب اسم عملية الصيانة ومبلغًا صحيحًا.");return}
+ try{await api("/api/maintenance-income",{method:"POST",body:JSON.stringify({branch_id:activeBranch,amount_minor:amount,description})});$("maintenanceAmount").value="";$("maintenanceDescription").value="";msg("maintenanceMsg","تم تسجيل إيراد الصيانة في درج الصيانة.",true);await loadBranchReview();await loadDailyReport();await loadMovementHistory()}catch(e){msg("maintenanceMsg",e.message)}
+};
+$("saveHassanWithdraw").onclick=async()=>{
+ const amount=Math.round(Number($("hassanWithdrawAmount").value)*100),description=$("hassanWithdrawDescription").value.trim();
+ if(!Number.isSafeInteger(amount)||amount<=0){msg("hassanWithdrawMsg","اكتب مبلغ سحب صحيحًا.");return}
+ if(!confirm("تأكيد سحب المبلغ من الدرج المحدد؟"))return;
+ try{await api("/api/hassan-drawer-withdrawals",{method:"POST",body:JSON.stringify({branch_id:activeBranch,drawer_key:$("hassanDrawerKey").value,amount_minor:amount,description})});$("hassanWithdrawAmount").value="";$("hassanWithdrawDescription").value="";msg("hassanWithdrawMsg","تم تسجيل السحب وتحديث رصيد الدرج.",true);await loadBranchReview();await loadDailyReport();await loadMovementHistory()}catch(e){msg("hassanWithdrawMsg",e.message)}
 };
 $("saveBasicDrawer").onclick=async()=>{
   const amount=Math.round(Number($("basicDrawerAmount").value)*100);
