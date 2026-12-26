@@ -114,7 +114,19 @@ Deno.serve(async req => {
       if(error||!data.session)return reply({error:"انتهت الجلسة. سجّل الدخول مرة أخرى."},401);
       return reply({ok:true,session:{access_token:data.session.access_token,refresh_token:data.session.refresh_token}});
     }
-    if(path==="/logout"&&req.method==="POST") return reply({ok:true});
+    if(path==="/logout"&&req.method==="POST"){
+      const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+      const x=await req.json();
+      const refreshToken=String(x.refresh_token||"");
+      if(!token||refreshToken.length<20||refreshToken.length>4096)
+        return reply({error:"تعذر إنهاء الجلسة. سجّل الدخول مرة أخرى."},401);
+      const client=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
+      const {data,error:setError}=await client.auth.setSession({access_token:token,refresh_token:refreshToken});
+      if(setError||!data.session) return reply({error:"الجلسة غير صالحة أو انتهت."},401);
+      const {error:signOutError}=await client.auth.signOut({scope:"local"});
+      if(signOutError) throw signOutError;
+      return reply({ok:true});
+    }
     const u=await sessionUser(req);
     if(!u) return reply({error:"يلزم تسجيل الدخول."},401);
     if(path==="/me"&&req.method==="GET") return reply({user:pub(u)});
