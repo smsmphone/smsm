@@ -303,14 +303,26 @@ Deno.serve(async req => {
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة عهدة هذا الفرع."},403);
       const [{data:active,error:ae},{data:previous,error:pe},{data:staff,error:se}] = await Promise.all([
-        db.from("work_shifts").select("id,branch_id,user_id,status,opening_cash_minor,started_at,opening_note,users!work_shifts_user_id_fkey(display_name)").eq("branch_id",b).eq("status","active").maybeSingle(),
-        db.from("work_shifts").select("id,user_id,status,opening_cash_minor,closing_cash_minor,handover_to_user_id,started_at,ended_at,closing_note,users!work_shifts_user_id_fkey(display_name)").eq("branch_id",b).eq("status","closed").order("ended_at",{ascending:false}).limit(1).maybeSingle(),
+        db.from("work_shifts").select("id,branch_id,user_id,status,opening_cash_minor,started_at,opening_note").eq("branch_id",b).eq("status","active").maybeSingle(),
+        db.from("work_shifts").select("id,user_id,status,opening_cash_minor,closing_cash_minor,handover_to_user_id,started_at,ended_at,closing_note").eq("branch_id",b).eq("status","closed").order("ended_at",{ascending:false}).limit(1).maybeSingle(),
         db.from("users").select("id,display_name,username").eq("branch_id",b).eq("role","employee").eq("is_active",1).order("display_name")
       ]);
       if(ae||pe||se)throw ae||pe||se;
       let stock:any[]=[];
-      if(active){const {data:s,error}=await db.from("work_shift_stock").select("product_id,opening_quantity_milli,closing_quantity_milli,products(name)").eq("shift_id",active.id);if(error)throw error;stock=s||[];}
-      return reply({active,previous,staff:staff||[],stock});
+      if(active){
+        const {data:rows,error}=await db.from("work_shift_stock").select("product_id,opening_quantity_milli,closing_quantity_milli").eq("shift_id",active.id);
+        if(error)throw error;
+        const ids=(rows||[]).map((z:any)=>z.product_id);
+        const {data:products,error:productError}=ids.length?await db.from("products").select("id,name").in("id",ids):{data:[],error:null};
+        if(productError)throw productError;
+        const names=new Map((products||[]).map((z:any)=>[z.id,z.name]));
+        stock=(rows||[]).map((z:any)=>({...z,products:{name:names.get(z.product_id)||"منتج"}}));
+      }
+      const userIds=[active?.user_id,previous?.user_id].filter(Boolean);
+      const {data:people,error:peopleError}=userIds.length?await db.from("users").select("id,display_name").in("id",userIds):{data:[],error:null};
+      if(peopleError)throw peopleError;
+      const peopleMap=new Map((people||[]).map((z:any)=>[z.id,z.display_name]));
+      return reply({active:active?{...active,users:{display_name:peopleMap.get(active.user_id)||"موظف"}}:null,previous:previous?{...previous,users:{display_name:peopleMap.get(previous.user_id)||"موظف"}}:null,staff:staff||[],stock});
     }
     if(path==="/work-shifts/open"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),cash=Number(x.opening_cash_minor);
