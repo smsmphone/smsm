@@ -93,7 +93,7 @@
     <input id="financialAmount" type="number" min="0.01" step="0.01" placeholder="مثال: 1000">
     <label class="field">العمولة بالجنيه — قابلة للتغيير بحرية</label>
     <input id="financialCommission" type="number" min="0" step="0.01" value="0">
-    <div class="muted" id="financialDrawerHint">قيمة السحب تخصم من درج الأساسي، والعمولة تضاف لدرج أرباح المعاملات.</div>
+    <div class="notice" id="financialDrawerHint">قيمة السحب أو الإيداع لا تؤثر على الدرج الأساسي. العمولة فقط تضاف إلى درج أرباح المعاملات.</div>
     <label class="field">ملاحظات (اختياري)</label>
     <input id="financialNote" placeholder="ملاحظات المعاملة">
     <button class="primary" id="saveFinancial" style="width:100%;margin-top:12px">تسجيل المعاملة</button>
@@ -167,9 +167,7 @@ $("branchFormCard").classList.toggle("hidden",me.role!=="owner");$("userFormCard
 await loadBranches();await loadProducts();await loadUsers();await loadSales();await loadFinancialTransactions();await loadBranchReview();setupSmartHome();await loadMovementHistory();await loadDailyReport()}
 
 function updateFinancialHint(){
-  $("financialDrawerHint").textContent=$("financialType").value==="withdrawal"
-    ?"قيمة السحب تخصم من درج الأساسي، والعمولة تضاف لدرج أرباح المعاملات."
-    :"قيمة الإيداع تضاف إلى درج الأساسي، والعمولة تضاف لدرج أرباح المعاملات.";
+  $("financialDrawerHint").textContent="قيمة "+($("financialType").value==="withdrawal"?"السحب":"الإيداع")+" لا تؤثر على الدرج الأساسي. العمولة فقط تضاف إلى درج أرباح المعاملات.";
 }
 async function loadFinancialTransactions(){
   if(!activeBranch)return;
