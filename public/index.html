@@ -318,7 +318,6 @@ async function loadDailyReport(){
    '<div class="report-stat"><small>تحصيل نقدي</small><strong>'+reviewMoney(d.cash_collected_minor)+'</strong></div>'+
    '<div class="report-stat"><small>تحصيل بطاقة</small><strong>'+reviewMoney(d.card_collected_minor)+'</strong></div>'+
    '<div class="report-stat"><small>تحصيل محفظة</small><strong>'+reviewMoney(d.wallet_collected_minor)+'</strong></div>'+
-   '
    '<div class="report-stat"><small>عمولات المعاملات</small><strong>'+reviewMoney(d.commissions_minor)+'</strong></div>'+
    '<div class="report-stat"><small>عدد الفواتير</small><strong>'+Number(d.sales_count||0).toLocaleString("ar-EG")+'</strong></div>'+
    '</div><div class="muted" style="margin-top:10px">عدد معاملات السحب والإيداع: '+Number(d.transactions_count||0).toLocaleString("ar-EG")+' · التحصيل غير النقدي لا يدخل في رصيد الدرج الأساسي.</div>';
