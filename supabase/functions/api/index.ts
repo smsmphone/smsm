@@ -240,6 +240,44 @@ Deno.serve(async req => {
       const {data,error}=await db.from("sales").select("id,invoice_number,total_minor,paid_minor,payment_method,customer_name,created_at,status").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
       if(error)throw error;return reply({sales:data||[]});
     }
+    if(path==="/financial-commissions"&&req.method==="GET"){
+      const {data,error}=await db.from("financial_commission_defaults").select("transaction_type,commission_minor");
+      if(error)throw error;
+      return reply({commissions:data||[]});
+    }
+    if(path==="/financial-commissions"&&req.method==="PATCH"){
+      if(!manager(u))return reply({error:"تعديل العمولة الافتراضية من صلاحية الإدارة فقط."},403);
+      const x=await req.json(),type=String(x.transaction_type||""),amount=Number(x.commission_minor);
+      if(!["withdrawal","deposit"].includes(type)||!Number.isSafeInteger(amount)||amount<0)
+        return reply({error:"راجع نوع المعاملة وقيمة العمولة."},400);
+      const {error}=await db.from("financial_commission_defaults").upsert({
+        transaction_type:type,commission_minor:amount,updated_by:u.id,updated_at:new Date().toISOString()
+      },{onConflict:"transaction_type"});
+      if(error)throw error;
+      return reply({ok:true});
+    }
+    if(path==="/financial-transactions"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتسجيل معاملة في هذا الفرع."},403);
+      const type=String(x.transaction_type||""),amount=Number(x.amount_minor),commission=Number(x.commission_minor);
+      if(!["withdrawal","deposit"].includes(type)||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(commission)||commission<0)
+        return reply({error:"راجع قيمة المعاملة والعمولة."},400);
+      const {data,error}=await db.rpc("smsm_record_financial_transaction",{
+        p_user_id:u.id,p_branch_id:b,p_transaction_type:type,p_amount_minor:amount,
+        p_commission_minor:commission,p_note:String(x.note||"")
+      });
+      if(error){console.error("financial transaction",error);return reply({error:error.message||"تعذر تسجيل المعاملة."},400);}
+      return reply(data,201);
+    }
+    if(path==="/financial-transactions"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
+      const {data,error}=await db.from("financial_transactions")
+        .select("id,transaction_type,amount_minor,commission_minor,note,created_at,created_by,users(display_name)")
+        .eq("branch_id",b).order("created_at",{ascending:false}).limit(100);
+      if(error)throw error;
+      return reply({transactions:data||[]});
+    }
     if(path==="/summary"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
