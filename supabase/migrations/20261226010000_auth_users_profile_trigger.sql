@@ -24,3 +24,5 @@ revoke all on function private.smsm_create_profile_for_auth_user() from public, 
 drop trigger if exists smsm_auth_user_profile_created on auth.users;
 create trigger smsm_auth_user_profile_created after insert on auth.users
 for each row execute function private.smsm_create_profile_for_auth_user();
+
+create unique index if not exists users_single_owner_idx on public.users (role) where role = 'owner';
