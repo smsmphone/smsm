@@ -19,7 +19,7 @@
 .report-stat strong{display:block;font-size:20px;margin-top:5px}
 @media(min-width:620px){.report-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:390px){.tabs button{min-width:90px;font-size:12px}}
-</style>
+.modal-backdrop{position:fixed;inset:0;z-index:1000;background:#10182799;display:flex;align-items:center;justify-content:center;padding:12px}.modal-card{background:#fff;border-radius:18px;padding:17px;width:min(680px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px #0003}.edit-line{border:1px solid #e5eaf0;border-radius:13px;padding:11px;margin:9px 0}.edit-line .row{gap:8px}.edit-line .field{flex:1;min-width:0}.modal-card textarea{width:100%;min-height:65px;padding:11px;border:1px solid #d9e1ea;border-radius:11px;font:inherit}@media(max-width:480px){.modal-card{padding:13px}.edit-line .row{gap:6px}}</style>
 </head>
 <body><div class="app">
 <header class="top"><div><div class="brand">سمسم فون</div><div class="sub">نظام إدارة الفروع والمبيعات والمخزون</div></div><div class="userline" id="userline">إدارة النشاط</div></header>
@@ -124,7 +124,18 @@
 
 </section>
 </div>
-</main></div>
+</main><div id="saleEditModal" class="modal-backdrop hidden">
+ <div class="modal-card">
+  <div class="row"><div class="title">تعديل الفاتورة</div><button type="button" id="closeSaleEdit" class="soft small">إغلاق</button></div>
+  <label class="field">اسم العميل<input id="editSaleCustomer" maxlength="120"></label>
+  <label class="field">ملاحظات الفاتورة<textarea id="editSaleNote" maxlength="500"></textarea></label>
+  <div id="editSaleNotice" class="notice hidden"></div>
+  <div id="editSaleItemsWrap"><div class="title">أصناف الفاتورة</div><div id="editSaleItems"></div>
+   <button type="button" id="addSaleEditItem" class="soft">إضافة صنف</button>
+  </div>
+  <div class="actions" style="margin-top:14px"><button type="button" id="saveSaleEdit" class="primary">حفظ التعديلات</button><button type="button" id="cancelSaleEdit" class="soft">إلغاء</button></div>
+ </div>
+</div></div>
 <script>
 const $=id=>document.getElementById(id);let me=null,branches=[],activeBranch="",products=[],saleCart=[],cachedSales=[],cachedFinancialTransactions=[],cachedMovements=[],sessionToken=localStorage.getItem("smsm_session")||"",refreshToken=localStorage.getItem("smsm_refresh")||"";
 const roleNames={owner:"المؤسس — صلاحيات النظام العليا",system_manager:"مدير النظام",employee:"موظف"};
@@ -248,15 +259,75 @@ async function returnSale(saleId){
   await loadSales();await loadProducts();await loadBranchReview();await loadDailyReport();
  }catch(e){alert(e.message)}
 }
+let editingSaleId=null,editingSaleItems=[],editingSaleHasReturns=false;
+function renderSaleEditItems(){
+ const box=$("editSaleItems");if(!box)return;
+ const active=products.filter(p=>p.is_active!==0);
+ box.innerHTML=editingSaleItems.map((it,i)=>{
+  const selected=active.some(p=>p.id===it.product_id);
+  const options=active.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===it.product_id?'selected':'')+'>'+esc(p.name)+'</option>').join("");
+  const fallback=selected?"":'<option value="'+esc(it.product_id)+'" selected>'+esc(it.product_name_snapshot||"منتج سابق")+'</option>';
+  return '<div class="edit-line" data-edit-line="'+i+'"><label class="field">المنتج<select data-edit-product>'+fallback+options+'</select></label><div class="row"><label class="field">الكمية<input data-edit-qty type="number" min="0.001" step="0.001" value="'+(it.quantity_milli/1000)+'"></label><label class="field">سعر الوحدة (جنيه)<input data-edit-price type="number" min="0" step="0.01" value="'+(it.unit_price_minor/100)+'"></label></div><button type="button" class="danger small" data-remove-edit-line>حذف الصنف</button></div>';
+ }).join("")||'<div class="empty">أضف صنفًا للفاتورة.</div>';
+ box.querySelectorAll("[data-edit-product]").forEach((sel,i)=>sel.onchange=()=>{
+  const p=active.find(x=>x.id===sel.value);if(!p)return;
+  editingSaleItems[i].product_id=p.id;editingSaleItems[i].product_name_snapshot=p.name;
+  editingSaleItems[i].unit_price_minor=p.default_price_minor;renderSaleEditItems();
+ });
+ box.querySelectorAll("[data-remove-edit-line]").forEach((btn,i)=>btn.onclick=()=>{editingSaleItems.splice(i,1);renderSaleEditItems()});
+}
 async function editSale(saleId){
  try{
+  if(!products.length)await loadProducts();
   const d=await api("/api/sales/"+encodeURIComponent(saleId)+"/items");
-  const customer=prompt("اسم العميل:",d.sale.customer_name||"");if(customer===null)return;
-  const note=prompt("ملاحظات الفاتورة:",d.sale.note||"");if(note===null)return;
-  const result=await api("/api/sales/"+encodeURIComponent(saleId),{method:"PATCH",body:JSON.stringify({customer_name:customer,note})});
-  alert("تم تحديث بيانات الفاتورة.");await loadSales();
+  editingSaleId=saleId;
+  editingSaleHasReturns=(d.items||[]).some(x=>Number(x.returned_quantity_milli)>0);
+  editingSaleItems=(d.items||[]).map(x=>({product_id:x.product_id,product_name_snapshot:x.product_name_snapshot,quantity_milli:Number(x.quantity_milli),unit_price_minor:Number(x.unit_price_minor)}));
+  $("editSaleCustomer").value=d.sale.customer_name||"";
+  $("editSaleNote").value=d.sale.note||"";
+  $("editSaleItemsWrap").classList.toggle("hidden",editingSaleHasReturns);
+  $("addSaleEditItem").classList.toggle("hidden",editingSaleHasReturns);
+  $("editSaleNotice").classList.toggle("hidden",!editingSaleHasReturns);
+  if(editingSaleHasReturns)$("editSaleNotice").textContent="الفاتورة عليها مرتجع مسجل؛ تعديل الأصناف والكميات والأسعار متوقف لحماية سجل المرتجع. تقدر تعدل اسم العميل والملاحظات.";
+  renderSaleEditItems();
+  $("saleEditModal").classList.remove("hidden");
  }catch(e){alert(e.message)}
 }
+function closeSaleEdit(){ $("saleEditModal").classList.add("hidden");editingSaleId=null; }
+$("closeSaleEdit").onclick=closeSaleEdit;
+$("cancelSaleEdit").onclick=closeSaleEdit;
+$("addSaleEditItem").onclick=()=>{
+ const p=products.find(x=>x.is_active!==0&&!editingSaleItems.some(i=>i.product_id===x.id));
+ if(!p){alert("لا يوجد منتج جديد متاح لإضافته أو كل المنتجات موجودة بالفعل.");return}
+ editingSaleItems.push({product_id:p.id,product_name_snapshot:p.name,quantity_milli:1000,unit_price_minor:Number(p.default_price_minor||0)});
+ renderSaleEditItems();
+};
+$("saveSaleEdit").onclick=async()=>{
+ if(!editingSaleId)return;
+ const customer=$("editSaleCustomer").value.trim(),note=$("editSaleNote").value.trim();
+ let items=[];
+ if(!editingSaleHasReturns){
+  for(const row of $("editSaleItems").querySelectorAll("[data-edit-line]")){
+   const product_id=row.querySelector("[data-edit-product]").value;
+   const quantity=Number(row.querySelector("[data-edit-qty]").value);
+   const price=Number(row.querySelector("[data-edit-price]").value);
+   if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isSafeInteger(Math.round(quantity*1000))||!Number.isFinite(price)||price<0||!Number.isSafeInteger(Math.round(price*100))){
+    alert("راجع المنتج والكمية والسعر في كل صنف.");return;
+   }
+   items.push({product_id,quantity_milli:Math.round(quantity*1000),unit_price_minor:Math.round(price*100)});
+  }
+  if(!items.length){alert("الفاتورة لازم تحتوي على صنف واحد على الأقل.");return}
+  if(new Set(items.map(x=>x.product_id)).size!==items.length){alert("لا تضف نفس المنتج مرتين؛ اجمع كميته في سطر واحد.");return}
+ }
+ const btn=$("saveSaleEdit");btn.disabled=true;
+ try{
+  const body={customer_name:customer,note};
+  if(!editingSaleHasReturns)body.items=items;
+  await api("/api/sales/"+encodeURIComponent(editingSaleId),{method:"PATCH",body:JSON.stringify(body)});
+  closeSaleEdit();await loadSales();await loadProducts();await loadBranchReview();await loadDailyReport();await loadMovementHistory();
+  alert("تم حفظ تعديل الفاتورة وتحديث المخزون والدرج وسجل المراجعة.");
+ }catch(e){alert(e.message)}finally{btn.disabled=false}
+};
 async function loadUsers(){if(me.role==="employee")return;try{const d=await api("/api/users");$("userList").innerHTML=d.users.length?d.users.map(u=>'<div class="item"><div><b>'+esc(u.display_name)+'</b><div class="muted">'+esc(u.username)+' · '+(roleNames[u.role]||u.role)+'</div></div><div class="actions"><span class="pill">'+(u.is_active?"نشط":"موقوف")+'</span>'+(u.id!==me.id?'<button class="'+(u.is_active?"danger":"soft")+'" data-toggle="'+u.id+'" data-active="'+u.is_active+'">'+(u.is_active?"إيقاف":"تفعيل")+'</button>':"")+'</div></div>').join(""):'<div class="empty">لا توجد حسابات أخرى.</div>';$("userList").querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{try{await api("/api/users/"+b.dataset.toggle,{method:"PATCH",body:JSON.stringify({is_active:b.dataset.active!=="true"})});await loadUsers()}catch(e){alert(e.message)}})}catch(e){$("userList").textContent=e.message}}
 
 
