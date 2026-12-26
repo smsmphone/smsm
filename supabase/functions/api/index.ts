@@ -332,19 +332,19 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر فتح العهدة."},400);
       return reply(data,201);
     }
-    const shiftClose=path.match(/^\\/work-shifts\\/([\\w-]+)\\/close$/);
-    if(shiftClose&&req.method==="POST"){
+    const shiftCloseId=path.startsWith("/work-shifts/")&&path.endsWith("/close")?path.slice(13,-6):"";
+    if(shiftCloseId&&req.method==="POST"){
       const x=await req.json(),cash=Number(x.closing_cash_minor),b=String(x.branch_id||u.branch_id||"");
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بإغلاق عهدة هذا الفرع."},403);
       if(!Number.isSafeInteger(cash)||cash<0||cash>100000000000||!Array.isArray(x.stock))return reply({error:"راجع رصيد النقدية وكميات المخزون."},400);
       if(x.stock.length>1000)return reply({error:"عدد أصناف العهدة أكبر من المسموح."},400);
       for(const item of x.stock){if(!item.product_id||!Number.isSafeInteger(Number(item.quantity_milli))||Number(item.quantity_milli)<0)return reply({error:"يوجد رصيد مخزون غير صحيح."},400);}
-      const {data:owned,error:oe}=await db.from("work_shifts").select("id,branch_id,user_id").eq("id",shiftClose[1]).maybeSingle();
+      const {data:owned,error:oe}=await db.from("work_shifts").select("id,branch_id,user_id").eq("id",shiftCloseId).maybeSingle();
       if(oe)throw oe;if(!owned||owned.branch_id!==b)return reply({error:"العهدة غير موجودة في هذا الفرع."},404);
       if(owned.user_id!==u.id)return reply({error:"فقط الموظف صاحب العهدة يستطيع إغلاقها."},403);
       const receiver=x.handover_to_user_id?String(x.handover_to_user_id):null;
       if(receiver){const {data:target,error:te}=await db.from("users").select("id").eq("id",receiver).eq("branch_id",b).eq("role","employee").eq("is_active",1).maybeSingle();if(te)throw te;if(!target)return reply({error:"الموظف المستلم غير تابع لهذا الفرع."},400);}
-      const {data,error}=await db.rpc("smsm_close_work_shift",{p_shift_id:shiftClose[1],p_user_id:u.id,p_closing_cash_minor:cash,p_handover_to_user_id:receiver,p_closing_note:String(x.note||""),p_stock:x.stock});
+      const {data,error}=await db.rpc("smsm_close_work_shift",{p_shift_id:shiftCloseId,p_user_id:u.id,p_closing_cash_minor:cash,p_handover_to_user_id:receiver,p_closing_note:String(x.note||""),p_stock:x.stock});
       if(error)return reply({error:error.message||"تعذر تسليم العهدة."},400);
       return reply(data);
     }
