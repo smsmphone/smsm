@@ -340,6 +340,16 @@ Deno.serve(async req => {
       if(error)throw error;
       return reply({transactions:data||[]});
     }
+    const financialEditMatch=path.match(/^\/financial-transactions\/([^/]+)$/);
+    if(financialEditMatch&&req.method==="PATCH"){
+      const x=await req.json(),amount=Number(x.amount_minor),commission=Number(x.commission_minor);
+      const {data:tx,error:te}=await db.from("financial_transactions").select("id,branch_id").eq("id",financialEditMatch[1]).maybeSingle();
+      if(te)throw te;if(!tx||!canBranch(u,tx.branch_id))return reply({error:"المعاملة غير موجودة أو غير مسموح."},404);
+      if(!["withdrawal","deposit"].includes(String(x.transaction_type||""))||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(commission)||commission<0)return reply({error:"راجع نوع المعاملة والمبلغ والعمولة."},400);
+      const {data,error}=await db.rpc("smsm_update_financial_transaction",{p_user_id:u.id,p_transaction_id:tx.id,p_transaction_type:String(x.transaction_type),p_amount_minor:amount,p_commission_minor:commission,p_note:String(x.note||"")});
+      if(error)return reply({error:error.message||"تعذر تعديل المعاملة."},400);
+      return reply(data);
+    }
     if(path==="/cash-movements"&&req.method==="GET"){
       const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
       const from=params.get("from")||"",to=params.get("to")||"",type=params.get("movement_type")||"";
