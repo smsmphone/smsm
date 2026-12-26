@@ -10,9 +10,6 @@
 /* تحسينات سهولة الاستخدام */
 .tabs{display:flex;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;padding:2px 1px 8px;position:sticky;top:0;z-index:5;background:#f8fafc}
 .tabs button{flex:0 0 auto;min-width:100px}
-.quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.quick-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:78px;background:#fff;border:1px solid #e1e8ef;color:#23364b;font-weight:750;box-shadow:0 3px 10px #14243a08}
-.quick-btn span:first-child{font-size:22px}
 .smart-search{display:flex;gap:8px;align-items:center}
 .smart-search input{flex:1;min-width:0}
 .search-results{max-height:310px;overflow:auto}
@@ -20,9 +17,9 @@
 .report-stat{background:#f7f9fc;border:1px solid #e8edf3;border-radius:13px;padding:12px}
 .report-stat small{color:#758195}
 .report-stat strong{display:block;font-size:20px;margin-top:5px}
-@media(min-width:620px){.quick-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.report-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:390px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs button{min-width:90px;font-size:12px}}
-.financial-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.financial-title-row .title{margin:3px 0}.financial-shortcut{background:#e8f5ef;border:1px solid #b8dfcc;color:#126447;font-weight:800;padding:10px 13px;white-space:nowrap;box-shadow:0 3px 10px #12644712}.financial-shortcut:active{transform:translateY(1px)}@media(max-width:390px){.financial-title-row{align-items:stretch;flex-direction:column}.financial-shortcut{width:100%}}</style>
+@media(min-width:620px){.report-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:390px){.tabs button{min-width:90px;font-size:12px}}
+</style>
 </head>
 <body><div class="app">
 <header class="top"><div><div class="brand">سمسم فون</div><div class="sub">نظام إدارة الفروع والمبيعات والمخزون</div></div><div class="userline" id="userline">إدارة النشاط</div></header>
@@ -46,25 +43,17 @@
 <div class="row" id="branchPickerWrap" style="margin-bottom:12px"><select id="branchPicker" aria-label="الفرع"></select></div>
 
 <nav class="tabs">
-<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">إنشاء المعاملات</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="maintenance">الصيانة</button><button data-tab="hassanWithdraw" id="tabHassanWithdraw" data-manager-only="1">سحب من الدرج</button>
+<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">معاملات فوري والمحافظ</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="maintenance">الصيانة</button><button data-tab="hassanWithdraw" id="tabHassanWithdraw" data-manager-only="1">سحب من الدرج</button>
  </nav>
 <section class="section" id="review">
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">مراجعة الفرع</div><div class="muted" id="reviewBranchName">اختر الفرع لمراجعته</div></div><button class="soft" id="refreshReview">تحديث</button></div>
 <div class="notice">كل الأرقام تخص الفرع المختار فقط. الرصيد محسوب من الحركات المسجلة، ولا يغني عن إدخال رصيد افتتاحي بعد الجرد الفعلي.</div></div>
-<div class="drawer-grid" id="drawerReview"><div class="drawer-card"><small>الدرج الأساسي</small><strong>—</strong></div><div class="drawer-card"><small>درج الإكسسوارات</small><strong>—</strong></div><div class="drawer-card"><small>أرباح المعاملات</small><strong>—</strong></div></div>
+<div class="drawer-grid" id="drawerReview"><div class="drawer-card"><small>الدرج الأساسي</small><strong>—</strong></div><div class="drawer-card"><small>درج الإكسسوارات</small><strong>—</strong></div><div class="drawer-card"><small>أرباح المعاملات</small><strong>—</strong></div><div class="drawer-card"><small>درج الصيانة</small><strong>—</strong></div></div>
 <div class="card"><div class="title">سجل الحركات</div><div class="row"><div><label class="field">من تاريخ</label><input id="movementFrom" type="date"></div><div><label class="field">إلى تاريخ</label><input id="movementTo" type="date"></div></div><label class="field">بحث في الحركات</label><input id="movementSearch" placeholder="اسم الموظف أو السبب أو المبلغ..."><label class="field">نوع الحركة</label><select id="movementType"><option value="">كل الحركات</option><option value="sale_income">مبيعات</option><option value="deposit">إيداع</option><option value="withdrawal">سحب</option><option value="opening_balance">رصيد افتتاحي</option><option value="refund">مرتجع</option></select><button class="soft" id="filterMovements" style="width:100%;margin-top:10px">تطبيق الفلتر</button><div id="branchMovements" class="muted" style="margin-top:10px">جاري التحميل...</div></div>
 <div class="card"><div class="title">السحب والإيداع</div><div id="branchTransactions" class="muted">جاري التحميل...</div></div>
 </section>
 <section class="section active" id="overview"><div class="home-heading"><div><div class="home-kicker">لوحة متابعة النقدية</div><div class="home-title">ملخص الأدراج</div><div class="muted" id="homeBranchName">الفرع المحدد</div></div><button class="soft" id="refreshHome">تحديث الأرصدة</button></div><div class="home-total"><div><span>إجمالي أرصدة الأدراج الأربعة</span><strong id="homeDrawerTotal">—</strong></div><span class="home-total-mark">جنيه مصري</span></div><div class="home-drawers" id="homeDrawerSummary"><div class="home-drawer"><span class="drawer-name">الدرج الأساسي</span><strong>—</strong><small>جاري تحميل الرصيد</small></div><div class="home-drawer"><span class="drawer-name">درج الإكسسوارات</span><strong>—</strong><small>جاري تحميل الرصيد</small></div><div class="home-drawer"><span class="drawer-name">أرباح المعاملات</span><strong>—</strong><small>جاري تحميل الرصيد</small></div><div class="home-drawer"><span class="drawer-name">درج الصيانة</span><strong>—</strong><small>جاري تحميل الرصيد</small></div></div><div class="home-footnote">الأرصدة مستقلة لكل فرع، ويتم تحديثها من الحركات المالية المسجلة.</div><div id="homeDrawerAlerts" class="hidden"></div><div class="card"><div class="title">آخر حركات الفرع</div><div id="homeRecentMovements" class="muted">جاري التحميل...</div></div>
-<div class="card"><div class="title">العمليات السريعة</div><div class="quick-grid">
-<button class="quick-btn" data-go-tab="sales"><span>🧾</span><span>بيع جديد</span></button>
-<button class="quick-btn" data-go-tab="financial"><span>💸</span><span>سحب وإيداع</span></button>
-<button class="quick-btn" data-go-tab="maintenance"><span>🛠️</span><span>عمليات الصيانة</span></button><button class="quick-btn" data-go-tab="hassanWithdraw" data-manager-only="1"><span>💸</span><span>سحب من الدرج</span></button>
 
-<button class="quick-btn" data-go-tab="products"><span>📦</span><span>المنتجات</span></button>
-<button class="quick-btn" data-go-tab="review"><span>📊</span><span>مراجعة الفرع</span></button>
-
-</div></div>
 <div class="card"><div class="title">بحث شامل</div><div class="smart-search"><input id="smartSearch" placeholder="ابحث عن منتج أو فاتورة أو اسم أو مبلغ..."><button class="soft" id="clearSmartSearch">مسح</button></div><div id="smartSearchResults" class="search-results muted">اكتب كلمة للبحث في بيانات الفرع الحالي.</div></div>
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">التقرير اليومي</div><div class="muted" id="dailyReportDateLabel">ملخص حركة اليوم</div></div><button class="soft" id="refreshDailyReport">تحديث</button></div><label class="field" for="dailyReportDate">تاريخ التقرير</label><input id="dailyReportDate" type="date"><div id="dailyReport" class="muted" style="margin-top:12px">جاري تحميل التقرير...</div></div>
 </section>
@@ -127,7 +116,7 @@
 </section>
 <section class="section" id="maintenance">
  <div class="card"><div class="title">درج الصيانة</div><div class="muted">سجل قيمة كل عملية صيانة باسمها، وتضاف تلقائيًا إلى درج الصيانة الخاص بالفرع الحالي.</div><label class="field">اسم عملية الصيانة أو العميل</label><input id="maintenanceDescription" maxlength="180" placeholder="مثال: تغيير شاشة — أحمد"><label class="field">قيمة الصيانة بالجنيه</label><input id="maintenanceAmount" type="number" min="0.01" step="0.01" placeholder="0.00"><button class="primary" id="saveMaintenance" style="width:100%;margin-top:12px">تسجيل إيراد الصيانة</button><div id="maintenanceMsg"></div></div>
- <div class="card"><div class="title">اختصارات الصيانة</div><div class="quick-grid"><button class="quick-btn" data-go-tab="review"><span>📋</span><span>مراجعة الحركات</span></button><button class="quick-btn" data-go-tab="hassanWithdraw" data-manager-only="1"><span>💸</span><span>سحب من درج الصيانة</span></button></div></div>
+ 
 </section>
 <section class="section" id="hassanWithdraw">
  <div class="card"><div class="title">سحب من الدرج</div><div class="muted">تبويب إداري منفصل عن إنشاء معاملات السحب والإيداع. اختر الدرج وسجّل المبلغ وسبب السحب.</div><label class="field">الدرج</label><select id="hassanDrawerKey"><option value="basic">الدرج الأساسي</option><option value="accessory">درج الإكسسوارات</option><option value="transaction_profit">أرباح المعاملات</option><option value="maintenance">درج الصيانة</option></select><label class="field">المبلغ بالجنيه</label><input id="hassanWithdrawAmount" type="number" min="0.01" step="0.01" placeholder="0.00"><label class="field">اسم الشخص أو سبب السحب (اختياري)</label><input id="hassanWithdrawDescription" maxlength="180" placeholder="مثال: سحب يومي"><button class="primary" id="saveHassanWithdraw" style="width:100%;margin-top:12px">تأكيد السحب من الدرج</button><div id="hassanWithdrawMsg"></div></div>
@@ -221,7 +210,7 @@ $("branchTransactions").querySelectorAll("[data-edit-financial]").forEach(b=>b.o
  }catch(e){$("drawerReview").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("branchMovements").textContent="تعذر تحميل الحركات.";$("branchTransactions").textContent="تعذر تحميل المعاملات."}
 }
 async function loadBranches(){const d=await api("/api/branches");branches=d.branches;activeBranch=me.branch_id||activeBranch||branches[0]?.id||"";$("branchPickerWrap").classList.toggle("hidden",branches.length<2&&!["owner","system_manager"].includes(me.role));$("branchPicker").innerHTML=branches.map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join("");if(activeBranch)$("branchPicker").value=activeBranch;$("newBranch").innerHTML=branches.map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join("")||'<option value="">لا توجد فروع</option>';$("newBranchWrap").classList.toggle("hidden",!["employee"].includes($("newRole").value));$("branchList").innerHTML=branches.length?branches.map(b=>'<div class="item"><div><b>'+esc(b.name)+'</b><div class="muted">'+esc(b.code)+'</div></div><span class="pill">'+(b.is_active?"نشط":"متوقف")+'</span></div>').join(""):'<div class="empty">لا توجد فروع مسجلة بعد.</div>'}
-async function loadProducts(){if(!activeBranch){products=[];renderSaleProducts();return}const d=await api("/api/products?branch_id="+encodeURIComponent(activeBranch));products=d.products;renderSaleProducts();$("productList").innerHTML=products.length?products.map(p=>'<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج</div></div><div style="text-align:left"><b>'+ (p.quantity_milli/1000).toLocaleString("ar-EG")+'</b><div class="muted">الكمية</div><button class="soft small" data-stock="'+p.id+'">رصيد افتتاحي</button></div></div>').join(""):'<div class="empty">لا توجد منتجات بعد.</div>';
+async function loadProducts(){if(!activeBranch){products=[];renderSaleProducts();return}const d=await api("/api/products?branch_id="+encodeURIComponent(activeBranch));products=d.products;renderSaleProducts();$("productList").innerHTML=products.length?products.map(p=>'<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج</div></div><div style="text-align:left"><b>'+ (p.quantity_milli/1000).toLocaleString("ar-EG")+'</b><div class="muted">الكمية</div></div></div>').join(""):'<div class="empty">لا توجد منتجات بعد.</div>';
 $("productList").querySelectorAll("[data-stock]").forEach(b=>b.onclick=()=>openingStock(b.dataset.stock))}
 
 function renderSaleProducts(){const opts=products.filter(p=>p.is_active!==0).map(p=>'<option value="'+p.id+'">'+esc(p.name)+' — '+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج · المتاح '+(p.quantity_milli/1000).toLocaleString("ar-EG")+'</option>').join("")||'<option value="">لا توجد منتجات</option>';["saleProduct"].forEach(id=>{const el=$(id);if(el)el.innerHTML=opts})}
@@ -268,7 +257,6 @@ async function editSale(saleId){
   alert("تم تحديث بيانات الفاتورة.");await loadSales();
  }catch(e){alert(e.message)}
 }
-async function openingStock(productId){const p=products.find(x=>x.id===productId);const q=prompt("أدخل الرصيد الافتتاحي للمنتج: "+p.name);if(q===null)return;try{await api("/api/inventory/opening",{method:"POST",body:JSON.stringify({branch_id:activeBranch,product_id:productId,quantity:Number(q)})});await loadProducts();}catch(e){alert(e.message)}}
 async function loadUsers(){if(me.role==="employee")return;try{const d=await api("/api/users");$("userList").innerHTML=d.users.length?d.users.map(u=>'<div class="item"><div><b>'+esc(u.display_name)+'</b><div class="muted">'+esc(u.username)+' · '+(roleNames[u.role]||u.role)+'</div></div><div class="actions"><span class="pill">'+(u.is_active?"نشط":"موقوف")+'</span>'+(u.id!==me.id?'<button class="'+(u.is_active?"danger":"soft")+'" data-toggle="'+u.id+'" data-active="'+u.is_active+'">'+(u.is_active?"إيقاف":"تفعيل")+'</button>':"")+'</div></div>').join(""):'<div class="empty">لا توجد حسابات أخرى.</div>';$("userList").querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{try{await api("/api/users/"+b.dataset.toggle,{method:"PATCH",body:JSON.stringify({is_active:b.dataset.active!=="true"})});await loadUsers()}catch(e){alert(e.message)}})}catch(e){$("userList").textContent=e.message}}
 
 
@@ -326,7 +314,7 @@ async function loadDailyReport(){
 function setupSmartHome(){
  $("smartSearch").oninput=runSmartSearch;
  $("clearSmartSearch").onclick=()=>{$("smartSearch").value="";runSmartSearch()};
- document.querySelectorAll("[data-manager-only]").forEach(b=>{if(me.role==="employee")b.classList.add("hidden")});document.querySelectorAll("[data-go-tab]").forEach(b=>{b.onclick=()=>switchTab(b.dataset.goTab)});
+ document.querySelectorAll("[data-manager-only]").forEach(b=>{if(me.role==="employee")b.classList.add("hidden")});
  $("dailyReportDate").value=new Date().toLocaleDateString("en-CA");
  $("refreshDailyReport").onclick=loadDailyReport;
  $("dailyReportDate").onchange=loadDailyReport;
@@ -337,7 +325,7 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 $("setupBtn").onclick=async()=>{try{const d=await api("/api/setup",{method:"POST",body:JSON.stringify({display_name:$("setupName").value,username:$("setupUser").value,password:$("setupPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
 $("loginBtn").onclick=async()=>{try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({username:$("loginUser").value,password:$("loginPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
 $("logoutBtn").onclick=async()=>{try{await api("/api/logout",{method:"POST"})}catch(e){}finally{me=null;clearSession();showAuth(false)}};
-$("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];await loadProducts();await loadSales();await loadFinancialCommissions();await loadFinancialTransactions();await loadBranchReview();await loadMovementHistory();renderSaleCart();runSmartSearch();await loadDailyReport()};
+$("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];await loadProducts();await loadSales();await loadFinancialTransactions();await loadBranchReview();await loadMovementHistory();renderSaleCart();runSmartSearch();await loadDailyReport()};
 $("refreshReview").onclick=async()=>{await loadBranchReview();await loadMovementHistory()};
 $("filterMovements").onclick=loadMovementHistory;
 $("movementSearch").oninput=()=>renderMovementHistory(cachedMovements);
