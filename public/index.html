@@ -386,11 +386,27 @@ async function loadDailyReport(){
 function setupSmartHome(){
  $("smartSearch").oninput=runSmartSearch;
  $("clearSmartSearch").onclick=()=>{$("smartSearch").value="";runSmartSearch()};
+ const allowedTabs={
+  overview:["owner","system_manager","employee"],
+  review:["owner","system_manager","employee"],
+  branches:["owner","system_manager"],
+  users:["owner"],
+  products:["owner","system_manager","employee"],
+  sales:["owner","system_manager","employee"],
+  financial:["owner","system_manager","employee"],
+  basicDrawer:["owner","system_manager","employee"],
+  maintenance:["owner","system_manager","employee"],
+  hassanWithdraw:["owner","system_manager"]
+ };
+ document.querySelectorAll(".tabs button[data-tab]").forEach(b=>{
+  const allowed=allowedTabs[b.dataset.tab]||[];
+  b.classList.toggle("hidden",!allowed.includes(me.role));
+  b.onclick=()=>{if(allowed.includes(me.role))switchTab(b.dataset.tab)};
+ });
  document.querySelectorAll("[data-manager-only]").forEach(b=>b.classList.toggle("hidden",!["owner","system_manager"].includes(me.role)));
  $("dailyReportDate").value=new Date().toLocaleDateString("en-CA");
  $("refreshDailyReport").onclick=loadDailyReport;
  $("dailyReportDate").onchange=loadDailyReport;
- document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 }
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
