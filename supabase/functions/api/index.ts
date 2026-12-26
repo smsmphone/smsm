@@ -278,6 +278,43 @@ Deno.serve(async req => {
       if(error)throw error;
       return reply({transactions:data||[]});
     }
+    if(path==="/branch-review"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة هذا الفرع."},403);
+      const {data:branch,error:be}=await db.from("branches").select("id,name,code").eq("id",b).maybeSingle();
+      if(be)throw be;if(!branch)return reply({error:"الفرع غير موجود."},404);
+      const totals:any={
+        basic:{key:"basic",name:"الدرج الأساسي",balance_minor:0,in_minor:0,out_minor:0},
+        accessory:{key:"accessory",name:"درج الإكسسوارات",balance_minor:0,in_minor:0,out_minor:0},
+        transaction_profit:{key:"transaction_profit",name:"أرباح المعاملات",balance_minor:0,in_minor:0,out_minor:0}
+      };
+      let offset=0;
+      while(true){
+        const {data:rows,error}=await db.from("cash_movements")
+          .select("id,movement_type,amount_minor,description,drawer_key,created_at,created_by")
+          .eq("branch_id",b).order("created_at",{ascending:false}).range(offset,offset+999);
+        if(error)throw error;
+        for(const row of rows||[]){
+          const drawer=totals[row.drawer_key]||totals.basic;
+          const amount=Number(row.amount_minor||0);
+          const incoming=["sale_income","deposit","opening_balance"].includes(row.movement_type);
+          const outgoing=["withdrawal","expense","refund"].includes(row.movement_type);
+          if(incoming){drawer.in_minor+=amount;drawer.balance_minor+=amount;}
+          else if(outgoing){drawer.out_minor+=amount;drawer.balance_minor-=amount;}
+        }
+        if(!rows||rows.length<1000)break;
+        offset+=1000;
+      }
+      const {data:recent,error:re}=await db.from("cash_movements")
+        .select("id,movement_type,amount_minor,description,drawer_key,created_at")
+        .eq("branch_id",b).order("created_at",{ascending:false}).limit(30);
+      if(re)throw re;
+      const {data:transactions,error:te}=await db.from("financial_transactions")
+        .select("id,transaction_type,amount_minor,commission_minor,note,created_at")
+        .eq("branch_id",b).order("created_at",{ascending:false}).limit(20);
+      if(te)throw te;
+      return reply({branch,drawers:Object.values(totals),recent_movements:recent||[],financial_transactions:transactions||[]});
+    }
     if(path==="/summary"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
