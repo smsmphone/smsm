@@ -163,6 +163,57 @@ Deno.serve(async req => {
       const {error:me}=await db.from("stock_movements").insert({id:uid(),branch_id:b,product_id:pid,movement_type:"opening",quantity_milli:milli,note:"رصيد افتتاحي",created_by:u.id});if(me)throw me;
       return reply({ok:true});
     }
+    if(path==="/purchases"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
+      if(!b||!canBranch(u,b)||!["owner","business_manager","branch_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مشتريات هذا الفرع."},403);
+      if(!Array.isArray(x.items)||!x.items.length||x.items.length>100)return reply({error:"أضف أصناف المشتريات."},400);
+      const items=[];
+      for(const it of x.items){
+        const quantity=Number(it.quantity),cost=Number(it.unit_cost_minor);
+        if(!it.product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000||!Number.isSafeInteger(cost)||cost<0)return reply({error:"راجع كميات وتكاليف الأصناف."},400);
+        items.push({product_id:String(it.product_id),quantity_milli:Math.round(quantity*1000),unit_cost_minor:cost});
+      }
+      const paid=Number(x.paid_minor||0);
+      if(!Number.isSafeInteger(paid)||paid<0)return reply({error:"قيمة المدفوع غير صحيحة."},400);
+      const {data,error}=await db.schema("private").rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:String(x.supplier_name||""),p_invoice:String(x.invoice_number||""),p_note:String(x.note||""),p_paid:paid,p_items:items});
+      if(error){console.error("purchase",error);return reply({error:error.message||"تعذر تسجيل المشتريات."},400);}
+      return reply(data,201);
+    }
+    if(path==="/purchases"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
+      const {data,error}=await db.from("purchases").select("id,branch_id,supplier_name,invoice_number,total_minor,paid_minor,note,created_at").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
+      if(error)throw error;return reply({purchases:data||[]});
+    }
+    if(path==="/transfers"&&req.method==="POST"){
+      if(!["owner","business_manager"].includes(u.role))return reply({error:"التحويل بين الفروع من صلاحية المؤسس ومدير النشاط فقط."},403);
+      const x=await req.json(),from=String(x.from_branch_id||""),to=String(x.to_branch_id||"");
+      if(!from||!to||from===to)return reply({error:"حدد فرعين مختلفين."},400);
+      if(!Array.isArray(x.items)||!x.items.length||x.items.length>100)return reply({error:"أضف أصناف التحويل."},400);
+      const items=[];
+      for(const it of x.items){const quantity=Number(it.quantity);if(!it.product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000)return reply({error:"راجع أصناف وكميات التحويل."},400);items.push({product_id:String(it.product_id),quantity_milli:Math.round(quantity*1000)});}
+      const {data,error}=await db.schema("private").rpc("smsm_transfer_stock",{p_from:from,p_to:to,p_user:u.id,p_note:String(x.note||""),p_items:items});
+      if(error){console.error("transfer",error);return reply({error:error.message||"تعذر تنفيذ التحويل."},400);}
+      return reply(data,201);
+    }
+    if(path==="/transfers"&&req.method==="GET"){
+      if(!["owner","business_manager"].includes(u.role))return reply({error:"عرض التحويلات بين الفروع للإدارة فقط."},403);
+      const {data,error}=await db.from("stock_transfers").select("id,from_branch_id,to_branch_id,status,note,created_at").order("created_at",{ascending:false}).limit(100);
+      if(error)throw error;return reply({transfers:data||[]});
+    }
+    if(path==="/expenses"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
+      if(!b||!canBranch(u,b)||!["owner","business_manager","branch_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مصروف هذا الفرع."},403);
+      if(!Number.isSafeInteger(amount)||amount<=0)return reply({error:"أدخل قيمة مصروف صحيحة."},400);
+      const {error}=await db.from("cash_movements").insert({id:uid(),branch_id:b,movement_type:"expense",amount_minor:amount,description:String(x.description||"مصروف"),created_by:u.id});
+      if(error)throw error;return reply({ok:true},201);
+    }
+    if(path==="/expenses"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
+      const {data,error}=await db.from("cash_movements").select("id,movement_type,amount_minor,description,created_at").eq("branch_id",b).eq("movement_type","expense").order("created_at",{ascending:false}).limit(100);
+      if(error)throw error;return reply({expenses:data||[]});
+    }
     if(path==="/sales"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بالبيع في هذا الفرع."},403);
