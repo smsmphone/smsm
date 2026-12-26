@@ -2,8 +2,30 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const db = createClient(url, key, { auth: { persistSession: false } });
-const enc = new TextEncoder();
+const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+const authEmail = (username: string) => `${username.toLowerCase()}@accounts.smsmphone.invalid`;
+async function signInWithPassword(username: string, password: string) {
+  const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await client.auth.signInWithPassword({ email: authEmail(username), password });
+  if (error || !data.session) return null;
+  return data.session.access_token;
+}
+async function createAuthAccount(input: { username: string; password: string; display_name: string; role: string; branch_id: string | null }) {
+  const username = input.username.toLowerCase();
+  const { data, error } = await db.auth.admin.createUser({
+    email: authEmail(username), password: input.password, email_confirm: true,
+    user_metadata: { username, display_name: input.display_name },
+    app_metadata: { smsm_role: input.role, smsm_branch_id: input.branch_id }
+  });
+  if (error || !data.user) throw error || new Error("تعذر إنشاء حساب المصادقة.");
+  const { data: profile, error: profileError } = await db.from("users").select("*").eq("id", data.user.id).single();
+  if (profileError || !profile) {
+    await db.auth.admin.deleteUser(data.user.id);
+    throw profileError || new Error("تعذر إنشاء ملف الحساب.");
+  }
+  return profile;
+}
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -13,45 +35,19 @@ const cors = {
 };
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: cors });
 const uid = () => crypto.randomUUID();
-const hash = async (s: string) => {
-  const b = await crypto.subtle.digest("SHA-256", enc.encode(s));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join("");
-};
-const passwordHash = async (p: string) => {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const k = await crypto.subtle.importKey("raw", enc.encode(p), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},k,256);
-  const b64=(v:Uint8Array)=>btoa(String.fromCharCode(...v));
-  return "pbkdf2$210000$"+b64(salt)+"$"+b64(new Uint8Array(bits));
-};
-const verifyPassword = async (p: string, stored: string) => {
-  const a=stored.split("$"); if(a.length!==4||a[0]!=="pbkdf2") return false;
-  try {
-    const salt=Uint8Array.from(atob(a[2]),c=>c.charCodeAt(0));
-    const k=await crypto.subtle.importKey("raw",enc.encode(p),"PBKDF2",false,["deriveBits"]);
-    const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:Number(a[1]),hash:"SHA-256"},k,256);
-    const b64=btoa(String.fromCharCode(...new Uint8Array(bits)));
-    return b64===a[3];
-  } catch { return false; }
-};
 const validUser=(s:string)=>/^[a-zA-Z0-9_.-]{3,40}$/.test(s||"");
 const pub=(u:any)=>({id:u.id,username:u.username,display_name:u.display_name,role:u.role,branch_id:u.branch_id,is_active:!!u.is_active});
 const manager=(u:any)=>["owner","business_manager"].includes(u.role);
 const canBranch=(u:any,b:string)=>manager(u)||u.branch_id===b;
 async function sessionUser(req:Request) {
-  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+  const header=req.headers.get("authorization")||"";
+  const token=header.replace(/^Bearer\s+/i,"").trim();
   if(!token) return null;
-  const {data:s}=await db.from("app_sessions").select("user_id,expires_at").eq("token_hash",await hash(token)).maybeSingle();
-  if(!s||new Date(s.expires_at).getTime()<Date.now()) return null;
-  const {data:u}=await db.from("users").select("*").eq("id",s.user_id).eq("is_active",1).maybeSingle();
+  const {data,error}=await db.auth.getUser(token);
+  if(error||!data.user) return null;
+  const {data:u,error:profileError}=await db.from("users").select("*").eq("id",data.user.id).eq("is_active",1).maybeSingle();
+  if(profileError) throw profileError;
   return u||null;
-}
-async function newSession(u:any) {
-  const token=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x=>x.toString(16).padStart(2,"0")).join("");
-  const expires=new Date(Date.now()+7*86400000).toISOString();
-  const {error}=await db.from("app_sessions").insert({token_hash:await hash(token),user_id:u.id,expires_at:expires});
-  if(error) throw error;
-  return token;
 }
 Deno.serve(async req => {
   if(req.method==="OPTIONS") return new Response(null,{headers:cors});
@@ -71,22 +67,23 @@ Deno.serve(async req => {
       const {count,error:ce}=await db.from("users").select("id",{count:"exact",head:true});
       if(ce) throw ce;
       if((count||0)>0) return reply({error:"تم إعداد النظام بالفعل. سجّل الدخول."},409);
-      const u={id:uid(),username:x.username,display_name:String(x.display_name).trim(),password_hash:await passwordHash(x.password),role:"owner",branch_id:null,is_active:1};
-      const {error}=await db.from("users").insert(u); if(error) throw error;
-      return reply({ok:true,user:pub(u),token:await newSession(u)});
+      const username=String(x.username).toLowerCase();
+      const u=await createAuthAccount({username,password:x.password,display_name:String(x.display_name).trim(),role:"owner",branch_id:null});
+      const token=await signInWithPassword(username,x.password);
+      if(!token) { await db.auth.admin.deleteUser(u.id); return reply({error:"تم إنشاء الحساب لكن تعذر تسجيل الدخول تلقائيًا. استخدم تسجيل الدخول."},500); }
+      return reply({ok:true,user:pub(u),token});
     }
     if(path==="/login"&&req.method==="POST"){
       const x=await req.json();
-      const {data:u,error}=await db.from("users").select("*").eq("username",String(x.username||"")).maybeSingle();
+      const username=String(x.username||"").trim().toLowerCase();
+      const {data:u,error}=await db.from("users").select("*").eq("username",username).maybeSingle();
       if(error) throw error;
-      if(!u||!u.is_active||!(await verifyPassword(String(x.password||""),u.password_hash))) return reply({error:"اسم المستخدم أو كلمة المرور غير صحيحة."},401);
-      return reply({ok:true,user:pub(u),token:await newSession(u)});
+      if(!u||!u.is_active) return reply({error:"اسم المستخدم أو كلمة المرور غير صحيحة."},401);
+      const token=await signInWithPassword(username,String(x.password||""));
+      if(!token) return reply({error:"اسم المستخدم أو كلمة المرور غير صحيحة."},401);
+      return reply({ok:true,user:pub(u),token});
     }
-    if(path==="/logout"&&req.method==="POST"){
-      const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
-      if(token) await db.from("app_sessions").delete().eq("token_hash",await hash(token));
-      return reply({ok:true});
-    }
+    if(path==="/logout"&&req.method==="POST") return reply({ok:true});
     const u=await sessionUser(req);
     if(!u) return reply({error:"يلزم تسجيل الدخول."},401);
     if(path==="/me"&&req.method==="GET") return reply({user:pub(u)});
@@ -117,8 +114,13 @@ Deno.serve(async req => {
       const branch_id=u.role==="branch_manager"?u.branch_id:(["branch_manager","employee"].includes(role)?String(x.branch_id||""):null);
       if(["branch_manager","employee"].includes(role)&&!branch_id)return reply({error:"يجب تحديد الفرع."},400);
       if(branch_id){const {data:b}=await db.from("branches").select("id").eq("id",branch_id).eq("is_active",1).maybeSingle();if(!b)return reply({error:"الفرع غير موجود أو غير نشط."},400);}
-      const nu={id:uid(),username:x.username,display_name:String(x.display_name).trim(),password_hash:await passwordHash(x.password),role,branch_id,is_active:1};
-      const {error}=await db.from("users").insert(nu);if(error)return reply({error:"اسم المستخدم مستخدم بالفعل أو البيانات غير صالحة."},409);
+      let nu:any;
+      try {
+        nu=await createAuthAccount({username:String(x.username).toLowerCase(),password:x.password,display_name:String(x.display_name).trim(),role,branch_id});
+      } catch(error) {
+        console.error("auth user create failed",error);
+        return reply({error:"تعذر إنشاء حساب Supabase Auth. تأكد أن اسم المستخدم غير مستخدم."},409);
+      }
       return reply({ok:true,user:pub(nu)},201);
     }
     const um=path.match(/^\/users\/([\w-]+)$/);
