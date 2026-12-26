@@ -184,38 +184,6 @@ Deno.serve(async req => {
       if(error){console.error("create product with stock failed",error);return reply({error:"تعذر حفظ المنتج وإضافته للمخزون. "+(error.message||"")},409);}
       return reply({ok:true,product:p,inventory:data},201);
     }
-    if(path==="/inventory/opening"&&req.method==="POST"){
-      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),pid=String(x.product_id||""),q=Number(x.quantity);
-      if(!b||!canBranch(u,b)||!["owner","system_manager"].includes(u.role))return reply({error:"غير مسموح بتعديل مخزون هذا الفرع."},403);
-      if(!pid||!Number.isFinite(q)||q<0||q>10000000)return reply({error:"الكمية غير صحيحة."},400);
-      const {data:p}=await db.from("products").select("id").eq("id",pid).eq("is_active",1).maybeSingle();if(!p)return reply({error:"المنتج غير موجود."},404);
-      const milli=Math.round(q*1000);
-      const {error}=await db.from("inventory").upsert({branch_id:b,product_id:pid,quantity_milli:milli,updated_at:new Date().toISOString()},{onConflict:"branch_id,product_id"});if(error)throw error;
-      const {error:me}=await db.from("stock_movements").insert({id:uid(),branch_id:b,product_id:pid,movement_type:"opening",quantity_milli:milli,note:"رصيد افتتاحي",created_by:u.id});if(me)throw me;
-      return reply({ok:true});
-    }
-    if(path==="/purchases"&&req.method==="POST"){
-      const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
-      if(!b||!canBranch(u,b)||!["owner","system_manager"].includes(u.role))return reply({error:"غير مسموح بتسجيل مشتريات هذا الفرع."},403);
-      if(!Array.isArray(x.items)||!x.items.length||x.items.length>100)return reply({error:"أضف أصناف المشتريات."},400);
-      const items=[];
-      for(const it of x.items){
-        const quantity=Number(it.quantity),cost=Number(it.unit_cost_minor);
-        if(!it.product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000||!Number.isSafeInteger(cost)||cost<0)return reply({error:"راجع كميات وتكاليف الأصناف."},400);
-        items.push({product_id:String(it.product_id),quantity_milli:Math.round(quantity*1000),unit_cost_minor:cost});
-      }
-      const paid=0;
-      if(!Number.isSafeInteger(paid)||paid<0)return reply({error:"قيمة المدفوع غير صحيحة."},400);
-      const {data,error}=await db.rpc("smsm_record_purchase",{p_branch_id:b,p_user_id:u.id,p_supplier:"",p_invoice:"",p_note:String(x.note||""),p_paid:paid,p_items:items});
-      if(error){console.error("purchase",error);return reply({error:error.message||"تعذر تسجيل المشتريات."},400);}
-      return reply(data,201);
-    }
-    if(path==="/purchases"&&req.method==="GET"){
-      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
-      if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
-      const {data,error}=await db.from("purchases").select("id,branch_id,invoice_number,total_minor,paid_minor,note,created_at").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
-      if(error)throw error;return reply({purchases:data||[]});
-    }
     if(path==="/basic-drawer-movements"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
       const type=String(x.movement_type||""),description=String(x.description||"").trim();
@@ -296,22 +264,6 @@ Deno.serve(async req => {
       const {error}=await db.from("sales").update({customer_name:String(x.customer_name||"").slice(0,120)||null,note:String(x.note||"").slice(0,500)||null}).eq("id",sale.id);
       if(error)throw error;
       await db.from("audit_log").insert({id:uid(),branch_id:sale.branch_id,actor_user_id:u.id,action:"update",entity_type:"sale",entity_id:sale.id,details_json:JSON.stringify({before:{customer_name:sale.customer_name,note:sale.note},after:{customer_name:x.customer_name,note:x.note}})});
-      return reply({ok:true});
-    }
-    if(path==="/financial-commissions"&&req.method==="GET"){
-      const {data,error}=await db.from("financial_commission_defaults").select("transaction_type,commission_minor");
-      if(error)throw error;
-      return reply({commissions:data||[]});
-    }
-    if(path==="/financial-commissions"&&req.method==="PATCH"){
-      if(!manager(u))return reply({error:"تعديل العمولة الافتراضية من صلاحية الإدارة فقط."},403);
-      const x=await req.json(),type=String(x.transaction_type||""),amount=Number(x.commission_minor);
-      if(!["withdrawal","deposit"].includes(type)||!Number.isSafeInteger(amount)||amount<0)
-        return reply({error:"راجع نوع المعاملة وقيمة العمولة."},400);
-      const {error}=await db.from("financial_commission_defaults").upsert({
-        transaction_type:type,commission_minor:amount,updated_by:u.id,updated_at:new Date().toISOString()
-      },{onConflict:"transaction_type"});
-      if(error)throw error;
       return reply({ok:true});
     }
     if(path==="/financial-transactions"&&req.method==="POST"){
