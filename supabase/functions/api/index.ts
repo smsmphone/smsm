@@ -15,7 +15,7 @@ async function createAuthAccount(input: { username: string; password: string; di
   const username = input.username.toLowerCase();
   const { data, error } = await db.auth.admin.createUser({
     email: authEmail(username), password: input.password, email_confirm: true,
-    user_metadata: { username, display_name: input.display_name },
+    user_metadata: { username, display_name: input.display_name, smsm_role: input.role, smsm_branch_id: input.branch_id },
     app_metadata: { smsm_role: input.role, smsm_branch_id: input.branch_id }
   });
   if (error || !data.user) throw error || new Error("تعذر إنشاء حساب المصادقة.");
