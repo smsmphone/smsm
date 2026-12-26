@@ -197,7 +197,7 @@ async function loadUsers(){if(me.role==="employee")return;try{const d=await api(
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("setupBtn").onclick=async()=>{try{const d=await api("/api/setup",{method:"POST",body:JSON.stringify({display_name:$("setupName").value,username:$("setupUser").value,password:$("setupPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
 $("loginBtn").onclick=async()=>{try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({username:$("loginUser").value,password:$("loginPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
-$("logoutBtn").onclick=async()=>{await api("/api/logout",{method:"POST"});me=null;clearSession();showAuth(false)};
+$("logoutBtn").onclick=async()=>{try{await api("/api/logout",{method:"POST"})}catch(e){}finally{me=null;clearSession();showAuth(false)}};
 $("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];await loadProducts();await loadSummary();await loadSales();await loadPurchases();await loadExpenses();await loadFinancialCommissions();await loadFinancialTransactions();await loadBranchReview();renderSaleCart()};
 $("refreshReview").onclick=loadBranchReview;
 $("addBranch").onclick=async()=>{try{await api("/api/branches",{method:"POST",body:JSON.stringify({name:$("branchName").value,code:$("branchCode").value})});$("branchName").value="";$("branchCode").value="";msg("branchMsg","تم حفظ الفرع.",true);await loadBranches()}catch(e){msg("branchMsg",e.message)}};
