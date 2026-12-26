@@ -220,12 +220,19 @@ Deno.serve(async req => {
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتسجيل حركة في هذا الفرع."},403);
       if(!["deposit","withdrawal"].includes(type)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||!description||description.length>180)
         return reply({error:"راجع نوع الحركة والمبلغ واسم الشخص أو المعاملة."},400);
-      const {error}=await db.from("cash_movements").insert({
-        id:uid(),branch_id:b,movement_type:type,amount_minor:amount,
-        description,drawer_key:"basic",created_by:u.id
-      });
-      if(error)throw error;
-      return reply({ok:true},201);
+      const {data,error}=await db.rpc("smsm_record_drawer_movement",{p_user_id:u.id,p_branch_id:b,p_drawer_key:"basic",p_movement_type:type,p_amount_minor:amount,p_description:description});
+      if(error)return reply({error:error.message||"تعذر تسجيل الحركة."},400);
+      return reply(data,201);
+    }
+    if(path==="/drawer-movements"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
+      const drawer=String(x.drawer_key||""),type=String(x.movement_type||""),description=String(x.description||"").trim();
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتسجيل حركة في هذا الفرع."},403);
+      if(!["basic","accessory","transaction_profit","maintenance"].includes(drawer)||!["deposit","withdrawal"].includes(type)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||!description||description.length>180)
+        return reply({error:"راجع الدرج ونوع الحركة والمبلغ والبيان."},400);
+      const {data,error}=await db.rpc("smsm_record_drawer_movement",{p_user_id:u.id,p_branch_id:b,p_drawer_key:drawer,p_movement_type:type,p_amount_minor:amount,p_description:description});
+      if(error)return reply({error:error.message||"تعذر تسجيل الحركة."},400);
+      return reply(data,201);
     }
     if(path==="/expenses"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor);
@@ -261,6 +268,39 @@ Deno.serve(async req => {
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
       const {data,error}=await db.from("sales").select("id,invoice_number,total_minor,paid_minor,payment_method,customer_name,created_at,status").eq("branch_id",b).order("created_at",{ascending:false}).limit(50);
       if(error)throw error;return reply({sales:data||[]});
+    }
+    const saleItemsMatch=path.match(/^\/sales\/([^/]+)\/items$/);
+    if(saleItemsMatch&&req.method==="GET"){
+      const {data:sale,error:se}=await db.from("sales").select("id,branch_id,invoice_number,status,total_minor").eq("id",saleItemsMatch[1]).maybeSingle();
+      if(se)throw se;if(!sale||!canBranch(u,sale.branch_id))return reply({error:"الفاتورة غير موجودة أو غير مسموح."},404);
+      const {data:items,error}=await db.from("sale_items").select("id,product_id,product_name_snapshot,quantity_milli,unit_price_minor,line_total_minor").eq("sale_id",sale.id);
+      if(error)throw error;
+      const {data:returns,error:re}=await db.from("sale_return_items").select("sale_item_id,quantity_milli").in("return_id",(await db.from("sale_returns").select("id").eq("sale_id",sale.id)).data?.map(x=>x.id)||[]);
+      if(re)throw re;
+      const returned=new Map<string,number>();for(const r of returns||[])returned.set(r.sale_item_id,(returned.get(r.sale_item_id)||0)+Number(r.quantity_milli));
+      return reply({sale,items:(items||[]).map(x=>({...x,returned_quantity_milli:returned.get(x.id)||0,remaining_quantity_milli:Number(x.quantity_milli)-(returned.get(x.id)||0)}))});
+    }
+    const saleReturnMatch=path.match(/^\/sales\/([^/]+)\/returns$/);
+    if(saleReturnMatch&&req.method==="POST"){
+      const x=await req.json();
+      const {data:sale,error:se}=await db.from("sales").select("id,branch_id").eq("id",saleReturnMatch[1]).maybeSingle();
+      if(se)throw se;if(!sale||!canBranch(u,sale.branch_id))return reply({error:"الفاتورة غير موجودة أو غير مسموح."},404);
+      if(!Array.isArray(x.items)||!x.items.length)return reply({error:"حدد صنفًا واحدًا على الأقل."},400);
+      const items=x.items.map((it:any)=>({sale_item_id:String(it.sale_item_id||""),quantity_milli:Number(it.quantity_milli)}));
+      if(items.some((it:any)=>!it.sale_item_id||!Number.isSafeInteger(it.quantity_milli)||it.quantity_milli<=0))return reply({error:"راجع الأصناف والكميات المرتجعة."},400);
+      const {data,error}=await db.rpc("smsm_create_sale_return",{p_user_id:u.id,p_sale_id:sale.id,p_items:items,p_note:String(x.note||"")});
+      if(error)return reply({error:error.message||"تعذر تسجيل المرتجع."},400);
+      return reply(data,201);
+    }
+    const saleEditMatch=path.match(/^\/sales\/([^/]+)$/);
+    if(saleEditMatch&&req.method==="PATCH"){
+      const x=await req.json();
+      const {data:sale,error:se}=await db.from("sales").select("id,branch_id,customer_name,note").eq("id",saleEditMatch[1]).maybeSingle();
+      if(se)throw se;if(!sale||!canBranch(u,sale.branch_id))return reply({error:"الفاتورة غير موجودة أو غير مسموح."},404);
+      const {error}=await db.from("sales").update({customer_name:String(x.customer_name||"").slice(0,120)||null,note:String(x.note||"").slice(0,500)||null}).eq("id",sale.id);
+      if(error)throw error;
+      await db.from("audit_log").insert({id:uid(),branch_id:sale.branch_id,actor_user_id:u.id,action:"update",entity_type:"sale",entity_id:sale.id,details_json:JSON.stringify({before:{customer_name:sale.customer_name,note:sale.note},after:{customer_name:x.customer_name,note:x.note}})});
+      return reply({ok:true});
     }
     if(path==="/financial-commissions"&&req.method==="GET"){
       const {data,error}=await db.from("financial_commission_defaults").select("transaction_type,commission_minor");
@@ -357,7 +397,8 @@ Deno.serve(async req => {
       const totals:any={
         basic:{key:"basic",name:"الدرج الأساسي",balance_minor:0,in_minor:0,out_minor:0},
         accessory:{key:"accessory",name:"درج الإكسسوارات",balance_minor:0,in_minor:0,out_minor:0},
-        transaction_profit:{key:"transaction_profit",name:"أرباح المعاملات",balance_minor:0,in_minor:0,out_minor:0}
+        transaction_profit:{key:"transaction_profit",name:"أرباح المعاملات",balance_minor:0,in_minor:0,out_minor:0},
+        maintenance:{key:"maintenance",name:"درج الصيانة",balance_minor:0,in_minor:0,out_minor:0}
       };
       let offset=0;
       while(true){
