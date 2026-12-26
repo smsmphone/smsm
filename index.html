@@ -34,7 +34,7 @@
 <div class="stat"><small>مبيعات اليوم</small><strong id="statSales">—</strong></div>
 </div>
 <nav class="tabs">
-<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">السحب والإيداع</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
+<button class="active" data-tab="overview">الرئيسية</button><button data-tab="review" id="tabReview">مراجعة الفرع</button><button data-tab="branches" id="tabBranches">الفروع</button><button data-tab="users" id="tabUsers">الحسابات</button><button data-tab="products">المنتجات</button><button data-tab="sales">المبيعات</button><button data-tab="financial">السحب والإيداع</button><button data-tab="basicDrawer">حركة الدرج الأساسي</button><button data-tab="assistant" id="tabAssistant">المساعد الذكي</button><button data-tab="purchases" id="tabPurchases">المشتريات</button><button data-tab="expenses" id="tabExpenses">المصروفات</button>
 </nav>
 <section class="section" id="review">
 <div class="card"><div class="review-head"><div><div class="title" style="margin:0">مراجعة الفرع</div><div class="muted" id="reviewBranchName">اختر الفرع لمراجعته</div></div><button class="soft" id="refreshReview">تحديث</button></div>
@@ -99,6 +99,19 @@
     <input id="basicDrawerDescription" maxlength="180" placeholder="مثال: أحمد — سلفة أو توريد نقدية">
     <button class="primary" id="saveBasicDrawer" style="width:100%;margin-top:12px">تسجيل الحركة</button>
     <div id="basicDrawerMsg"></div>
+  </div>
+</section>
+<section class="section" id="assistant">
+  <div class="card">
+    <div class="title">مساعد سمسم فون الذكي</div>
+    <div class="muted">اسأل عن المبيعات والمصروفات والأدراج والمخزون في الفرع المحدد. المساعد يقرأ ويحلل فقط ولا ينفذ أي حركات.</div>
+    <div id="assistantMessages" style="margin-top:14px;max-height:48vh;overflow:auto" aria-live="polite"><div class="empty">أهلاً! اسألني عن وضع الفرع أو أي تقرير تحتاجه.</div></div>
+    <form id="assistantForm" style="margin-top:12px">
+      <label class="field" for="assistantInput">اكتب سؤالك</label>
+      <textarea id="assistantInput" rows="3" maxlength="2000" placeholder="مثال: راجع أداء الفرع خلال آخر 30 يومًا..." style="width:100%;padding:12px;border:1px solid #d9e1ea;border-radius:11px;resize:vertical"></textarea>
+      <button class="primary" id="assistantSend" type="submit" style="width:100%;margin-top:9px">إرسال</button>
+      <div id="assistantMsg" class="muted"></div>
+    </form>
   </div>
 </section>
 <section class="section" id="purchases">
@@ -166,6 +179,7 @@ $("productList").querySelectorAll("[data-stock]").forEach(b=>b.onclick=()=>openi
 function renderSaleProducts(){const opts=products.filter(p=>p.is_active!==0).map(p=>'<option value="'+p.id+'">'+esc(p.name)+' — '+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج · المتاح '+(p.quantity_milli/1000).toLocaleString("ar-EG")+'</option>').join("")||'<option value="">لا توجد منتجات</option>';["saleProduct","purchaseProduct"].forEach(id=>{const el=$(id);if(el)el.innerHTML=opts})}
 function renderSaleCart(){const el=$("saleCart");if(!el)return;if(!saleCart.length){el.innerHTML='<div class="empty">لم تتم إضافة أصناف.</div>';return}let total=0;el.innerHTML=saleCart.map((it,i)=>{const p=products.find(x=>x.id===it.product_id);const line=Math.round(it.quantity*Number(p.default_price_minor||0)/1000);total+=line;return '<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+it.quantity.toLocaleString("ar-EG")+' × '+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج</div></div><div style="text-align:left"><b>'+(line/100).toLocaleString("ar-EG")+' ج</b><button class="danger small" data-remove-cart="'+i+'">حذف</button></div></div>'}).join("")+'<div class="item"><b>الإجمالي</b><b>'+(total/100).toLocaleString("ar-EG")+' ج</b></div>';el.querySelectorAll("[data-remove-cart]").forEach(b=>b.onclick=()=>{saleCart.splice(Number(b.dataset.removeCart),1);renderSaleCart()})}
 
+let assistantHistory=[];
 let purchaseCart=[];
 function renderPurchaseCart(){const el=$("purchaseCart");if(!purchaseCart.length){el.innerHTML="لم تتم إضافة أصناف.";return}el.innerHTML=purchaseCart.map((x,i)=>{const p=products.find(z=>z.id===x.product_id);return '<div class="item"><span>'+esc(p?p.name:"منتج")+' · '+(x.quantity_milli/1000)+' × '+(x.unit_cost_minor/100).toFixed(2)+' ج</span><button class="danger" data-premove="'+i+'">حذف</button></div>'}).join("");el.querySelectorAll("[data-premove]").forEach(b=>b.onclick=()=>{purchaseCart.splice(Number(b.dataset.premove),1);renderPurchaseCart()})}
 async function loadPurchases(){if(!activeBranch)return;try{const d=await api("/api/purchases?branch_id="+encodeURIComponent(activeBranch));$("purchaseList").innerHTML=d.purchases.length?d.purchases.map(x=>'<div class="item"><span><b>'+esc(x.invoice_number)+'</b></span><b>'+(x.total_minor/100).toLocaleString("ar-EG")+' ج</b></div>').join(""):'<div class="empty">لا توجد مشتريات.</div>'}catch(e){$("purchaseList").textContent=e.message}}
@@ -180,7 +194,7 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 $("setupBtn").onclick=async()=>{try{const d=await api("/api/setup",{method:"POST",body:JSON.stringify({display_name:$("setupName").value,username:$("setupUser").value,password:$("setupPass").value})});me=d.user;sessionToken=d.token;localStorage.setItem("smsm_session",sessionToken);await enter()}catch(e){msg("authMsg",e.message)}};
 $("loginBtn").onclick=async()=>{try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({username:$("loginUser").value,password:$("loginPass").value})});me=d.user;sessionToken=d.token;localStorage.setItem("smsm_session",sessionToken);await enter()}catch(e){msg("authMsg",e.message)}};
 $("logoutBtn").onclick=async()=>{await api("/api/logout",{method:"POST"});me=null;sessionToken="";localStorage.removeItem("smsm_session");showAuth(false)};
-$("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];await loadProducts();await loadSummary();await loadSales();await loadPurchases();await loadExpenses();await loadFinancialCommissions();await loadFinancialTransactions();await loadBranchReview();renderSaleCart()};
+$("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];assistantHistory=[];renderAssistantMessages();await loadProducts();await loadSummary();await loadSales();await loadPurchases();await loadExpenses();await loadFinancialCommissions();await loadFinancialTransactions();await loadBranchReview();renderSaleCart()};
 $("refreshReview").onclick=loadBranchReview;
 $("addBranch").onclick=async()=>{try{await api("/api/branches",{method:"POST",body:JSON.stringify({name:$("branchName").value,code:$("branchCode").value})});$("branchName").value="";$("branchCode").value="";msg("branchMsg","تم حفظ الفرع.",true);await loadBranches()}catch(e){msg("branchMsg",e.message)}};
 $("newRole").onchange=()=>$("newBranchWrap").classList.toggle("hidden",!["employee","employee"].includes($("newRole").value));
@@ -213,6 +227,28 @@ $("saveBasicDrawer").onclick=async()=>{
     await loadBranchReview();
   }catch(e){msg("basicDrawerMsg",e.message)}
 };
+function renderAssistantMessages(){
+ const box=$("assistantMessages");box.innerHTML="";
+ for(const item of assistantHistory){
+  const wrap=document.createElement("div");
+  wrap.style.cssText="padding:10px 12px;margin:8px 0;border-radius:12px;white-space:pre-wrap;line-height:1.7;font-size:14px;background:"+(item.role==="assistant"?"#edf5f1":"#f0f3f8")+";text-align:right";
+  const label=document.createElement("b");label.textContent=item.role==="assistant"?"مساعد سمسم":"أنت";
+  const body=document.createElement("div");body.textContent=item.content;wrap.append(label,body);box.appendChild(wrap);
+ }
+ box.scrollTop=box.scrollHeight;
+}
+$("assistantForm").onsubmit=async ev=>{
+ ev.preventDefault();const input=$("assistantInput"),message=input.value.trim();if(!message)return;
+ const button=$("assistantSend");button.disabled=true;button.textContent="جاري التفكير...";
+ $("assistantMsg").textContent="المساعد يراجع بيانات الفرع...";
+ assistantHistory.push({role:"user",content:message});renderAssistantMessages();input.value="";
+ try{
+  const d=await api("/api/assistant/chat",{method:"POST",body:JSON.stringify({message,branch_id:activeBranch,history:assistantHistory.slice(-8,-1)})});
+  assistantHistory.push({role:"assistant",content:d.answer});$("assistantMsg").textContent="";renderAssistantMessages();
+ }catch(e){assistantHistory.pop();input.value=message;$("assistantMsg").textContent=e.message;renderAssistantMessages();}
+ finally{button.disabled=false;button.textContent="إرسال";input.focus();}
+};
+
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active")});
 start();
 </script></body></html>
