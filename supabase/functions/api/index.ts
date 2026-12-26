@@ -148,8 +148,8 @@ Deno.serve(async req => {
     if(path==="/products"&&req.method==="POST"){
       if(!["owner","business_manager"].includes(u.role))return reply({error:"إضافة المنتجات من صلاحية الإدارة."},403);
       const x=await req.json(),name=String(x.name||"").trim(),price=Number(x.price);
-      if(!name||name.length>160||!Number.isSafeInteger(price)||price<0)return reply({error:"اكتب اسم المنتج وسعرًا صحيحًا بالجنيه."},400);
-      const p={id:uid(),sku:x.sku||null,barcode:x.barcode||null,name,category:x.category||null,default_price_minor:price*100,is_active:1};
+      if(!name||name.length>160||!Number.isFinite(price)||!Number.isSafeInteger(Math.round(price*100))||price<0)return reply({error:"اكتب اسم المنتج وسعرًا صحيحًا بالجنيه."},400);
+      const p={id:uid(),sku:x.sku||null,barcode:x.barcode||null,name,category:x.category||null,default_price_minor:Math.round(price*100),is_active:1};
       const {error}=await db.from("products").insert(p);if(error)return reply({error:"كود المنتج أو الباركود مستخدم بالفعل."},409);
       return reply({ok:true,product:p},201);
     }
