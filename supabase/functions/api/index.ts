@@ -179,6 +179,16 @@ Deno.serve(async req => {
       if(Object.keys(patch).length){patch.updated_at=new Date().toISOString();const {error}=await db.from("users").update(patch).eq("id",t.id);if(error)throw error;}
       return reply({ok:true});
     }
+    const productEditMatch=path.match(/^\\/products\\/([^/]+)$/);
+    if(productEditMatch&&req.method==="PATCH"){
+      if(!["owner","system_manager"].includes(u.role))return reply({error:"تعديل المنتجات والمخزون متاح لحسن فقط."},403);
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),name=String(x.name||"").trim(),price=Number(x.price),quantity=Number(x.quantity);
+      if(!b||!canBranch(u,b))return reply({error:"حدد فرعًا مسموحًا."},403);
+      if(!name||name.length>160||!Number.isSafeInteger(price)||price<0||!Number.isFinite(quantity)||quantity<0||quantity>1000000000)return reply({error:"راجع اسم المنتج والسعر والكمية."},400);
+      const {data,error}=await db.rpc("smsm_update_product_and_stock",{p_user_id:u.id,p_product_id:productEditMatch[1],p_branch_id:b,p_name:name,p_price_minor:price*100,p_quantity_milli:Math.round(quantity*1000)});
+      if(error)return reply({error:error.message||"تعذر تعديل المنتج والمخزون."},400);
+      return reply(data);
+    }
     if(path==="/products"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"حدد فرعًا مسموحًا."},403);
