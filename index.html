@@ -513,7 +513,7 @@ $("addProduct").onclick=async()=>{const quantity=Number($("productQuantity").val
 $("financialType").onchange=updateFinancialHint;
 $("saveFinancial").onclick=async()=>{
   const amountValue=Number($("financialAmount").value),commissionValue=Number($("financialCommission").value),amount=amountValue*100,commission=commissionValue*100;
-  if(!Number.isSafeInteger(amountValue)||amountValue<=0||!Number.isSafeInteger(commissionValue)||commissionValue<0||!Number.isSafeInteger(amount)||!Number.isSafeInteger(commission){msg("financialMsg","أدخل قيمة معاملة صحيحة وعمولة صفر أو أكثر.");return}
+  if(!Number.isSafeInteger(amountValue)||amountValue<=0||!Number.isSafeInteger(commissionValue)||commissionValue<0||!Number.isSafeInteger(amount)||!Number.isSafeInteger(commission)){msg("financialMsg","أدخل قيمة معاملة صحيحة وعمولة صفر أو أكثر.");return}
   try{
     const d=await api("/api/financial-transactions",{method:"POST",body:JSON.stringify({branch_id:activeBranch,transaction_type:$("financialType").value,amount_minor:amount,commission_minor:commission,note:""})});
     $("financialAmount").value="";
