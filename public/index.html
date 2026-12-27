@@ -95,8 +95,6 @@
     <label class="field">العمولة بالجنيه — قابلة للتغيير بحرية</label>
     <input id="financialCommission" type="number" min="0" step="1" value="0">
     <div class="notice" id="financialDrawerHint">قيمة السحب أو الإيداع لا تؤثر على الدرج الأساسي. العمولة فقط تضاف إلى درج أرباح المعاملات.</div>
-    <label class="field">ملاحظات (اختياري)</label>
-    <input id="financialNote" placeholder="ملاحظات المعاملة">
     <button class="primary" id="saveFinancial" style="width:100%;margin-top:12px">تسجيل المعاملة</button>
     <div id="financialMsg"></div>
   </div>
@@ -326,9 +324,9 @@ async function returnSale(saleId){
   const qty=prompt("اكتب الكمية المرتجعة (حتى "+(item.remaining_quantity_milli/1000)+")",String(item.remaining_quantity_milli/1000));
   if(qty===null)return;const milli=Math.round(Number(qty)*1000);
   if(!Number.isSafeInteger(milli)||milli<=0||milli>item.remaining_quantity_milli){alert("الكمية غير صحيحة.");return}
-  if(!confirm("تأكيد تسجيل مرتجع بقيمة تقديرية "+((milli*item.unit_price_minor/1000)/100).toFixed(2)+" جنيه وإعادة الكمية للمخزون؟"))return;
+  if(!confirm("تأكيد تسجيل مرتجع بقيمة تقديرية "+Math.round((milli*item.unit_price_minor/1000)/100)+" جنيه وإعادة الكمية للمخزون؟"))return;
   const result=await api("/api/sales/"+encodeURIComponent(saleId)+"/returns",{method:"POST",body:JSON.stringify({items:[{sale_item_id:item.id,quantity_milli:milli}]})});
-  alert("تم تسجيل المرتجع بقيمة "+(result.amount_minor/100).toFixed(2)+" جنيه.");
+  alert("تم تسجيل المرتجع بقيمة "+Math.round(result.amount_minor/100)+" جنيه.");
   await loadSales();await loadProducts();await loadBranchReview();await loadDailyReport();
  }catch(e){alert(e.message)}
 }
@@ -509,16 +507,16 @@ $("independentReturnProduct").onchange=()=>{const p=products.find(x=>x.id===$("i
 function renderIndependentReturnCart(){const box=$("independentReturnCart");if(!box)return;if(!independentReturnCart.length){box.innerHTML='<div class="empty">لم تتم إضافة أصناف.</div>';return}let total=0;box.innerHTML=independentReturnCart.map((x,i)=>{const p=products.find(y=>y.id===x.product_id);const amount=Math.round(x.quantity_milli*x.unit_price_minor/1000);total+=amount;return '<div class="item"><div><b>'+esc(p?.name||"منتج")+'</b><div class="muted">الكمية '+(x.quantity_milli/1000).toLocaleString("ar-EG")+'</div></div><div style="text-align:left"><b>'+(amount/100).toLocaleString("ar-EG")+' ج</b><button class="danger small" data-remove-independent-return="'+i+'">حذف</button></div></div>'}).join("")+'<div class="item"><b>إجمالي المرتجع</b><b>'+(total/100).toLocaleString("ar-EG")+' ج</b></div>';box.querySelectorAll("[data-remove-independent-return]").forEach(b=>b.onclick=()=>{independentReturnCart.splice(Number(b.dataset.removeIndependentReturn),1);renderIndependentReturnCart()})}
 async function loadIndependentReturns(){if(!activeBranch)return;try{const d=await api("/api/independent-returns?branch_id="+encodeURIComponent(activeBranch));$("independentReturnsList").innerHTML=d.returns.length?d.returns.map(x=>'<div class="item"><div><b>'+esc(x.invoice_number)+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.note||"مرتجع مستقل")+'</div></div><b>'+(x.total_minor/100).toLocaleString("ar-EG")+' ج</b></div>').join(""):'<div class="empty">لا توجد فواتير مرتجع مستقلة حتى الآن.</div>'}catch(e){$("independentReturnsList").textContent=e.message}}
 $("addIndependentReturnItem").onclick=()=>{const p=products.find(x=>x.id===$("independentReturnProduct").value),q=Number($("independentReturnQuantity").value),price=Number($("independentReturnPrice").value);if(!p||!Number.isFinite(q)||q<=0||!Number.isSafeInteger(Math.round(q*1000))||!Number.isSafeInteger(price)||price<=0){msg("independentReturnMsg","راجع المنتج والكمية وسعر المرتجع.");return}const existing=independentReturnCart.find(x=>x.product_id===p.id);if(existing){existing.quantity_milli+=Math.round(q*1000);existing.unit_price_minor=Math.round(price*100)}else independentReturnCart.push({product_id:p.id,quantity_milli:Math.round(q*1000),unit_price_minor:Math.round(price*100)});renderIndependentReturnCart();msg("independentReturnMsg","تمت إضافة الصنف للمرتجع.",true)};
-$("saveIndependentReturn").onclick=async()=>{if(!independentReturnCart.length){msg("independentReturnMsg","أضف صنفًا واحدًا على الأقل.");return}try{const d=await api("/api/independent-returns",{method:"POST",body:JSON.stringify({branch_id:activeBranch,items:independentReturnCart,note:$("independentReturnNote").value})});independentReturnCart=[];$("independentReturnNote").value="";renderIndependentReturnCart();msg("independentReturnMsg","تم إصدار فاتورة المرتجع "+d.invoice_number+" بقيمة "+(d.amount_minor/100).toFixed(2)+" جنيه.",true);await loadIndependentReturns();await loadProducts();await loadBranchReview();await loadMovementHistory();await loadDailyReport()}catch(e){msg("independentReturnMsg",e.message)}};
+$("saveIndependentReturn").onclick=async()=>{if(!independentReturnCart.length){msg("independentReturnMsg","أضف صنفًا واحدًا على الأقل.");return}try{const d=await api("/api/independent-returns",{method:"POST",body:JSON.stringify({branch_id:activeBranch,items:independentReturnCart,note:$("independentReturnNote").value})});independentReturnCart=[];$("independentReturnNote").value="";renderIndependentReturnCart();msg("independentReturnMsg","تم إصدار فاتورة المرتجع "+d.invoice_number+" بقيمة "+Math.round(d.amount_minor/100)+" جنيه.",true);await loadIndependentReturns();await loadProducts();await loadBranchReview();await loadMovementHistory();await loadDailyReport()}catch(e){msg("independentReturnMsg",e.message)}};
 $("addProduct").onclick=async()=>{const quantity=Number($("productQuantity").value);if(!$("productName").value.trim()||$("productPrice").value===""||!Number.isSafeInteger(Number($("productPrice").value))||$("productQuantity").value===""||!Number.isFinite(quantity)||quantity<0){msg("productMsg","اكتب اسم المنتج والسعر والكمية بشكل صحيح.");return}try{await api("/api/products",{method:"POST",body:JSON.stringify({name:$("productName").value,price:Number($("productPrice").value),quantity,branch_id:activeBranch})});["productName","productPrice","productQuantity"].forEach(x=>$(x).value="");msg("productMsg","تم حفظ المنتج وإضافة كميته للمخزون بنجاح.",true);await loadProducts();}catch(e){msg("productMsg",e.message)}};
 
 $("financialType").onchange=updateFinancialHint;
 $("saveFinancial").onclick=async()=>{
-  const amount=Math.round(Number($("financialAmount").value)*100),commission=Math.round(Number($("financialCommission").value)*100);
-  if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(commission)||commission<0){msg("financialMsg","أدخل قيمة معاملة صحيحة وعمولة صفر أو أكثر.");return}
+  const amountValue=Number($("financialAmount").value),commissionValue=Number($("financialCommission").value),amount=amountValue*100,commission=commissionValue*100;
+  if(!Number.isSafeInteger(amountValue)||amountValue<=0||!Number.isSafeInteger(commissionValue)||commissionValue<0||!Number.isSafeInteger(amount)||!Number.isSafeInteger(commission){msg("financialMsg","أدخل قيمة معاملة صحيحة وعمولة صفر أو أكثر.");return}
   try{
-    const d=await api("/api/financial-transactions",{method:"POST",body:JSON.stringify({branch_id:activeBranch,transaction_type:$("financialType").value,amount_minor:amount,commission_minor:commission,note:$("financialNote").value})});
-    $("financialAmount").value="";$("financialNote").value="";
+    const d=await api("/api/financial-transactions",{method:"POST",body:JSON.stringify({branch_id:activeBranch,transaction_type:$("financialType").value,amount_minor:amount,commission_minor:commission,note:""})});
+    $("financialAmount").value="";
     msg("financialMsg","تم تسجيل المعاملة والعمولة بنجاح.",true);
     await loadFinancialTransactions();await loadBranchReview();await loadDailyReport();runSmartSearch();
   }catch(e){msg("financialMsg",e.message)}
@@ -526,20 +524,20 @@ $("saveFinancial").onclick=async()=>{
 
 
 $("saveMaintenance").onclick=async()=>{
- const amount=Math.round(Number($("maintenanceAmount").value)*100),description=$("maintenanceDescription").value.trim();
- if(!Number.isSafeInteger(amount)||amount<=0||!description){msg("maintenanceMsg","اكتب اسم عملية الصيانة ومبلغًا صحيحًا.");return}
+ const amountValue=Number($("maintenanceAmount").value),amount=amountValue*100,description=$("maintenanceDescription").value.trim();
+ if(!Number.isSafeInteger(amountValue)||amountValue<=0||!Number.isSafeInteger(amount)||!description){msg("maintenanceMsg","اكتب اسم عملية الصيانة ومبلغًا صحيحًا.");return}
  try{await api("/api/maintenance-income",{method:"POST",body:JSON.stringify({branch_id:activeBranch,amount_minor:amount,description})});$("maintenanceAmount").value="";$("maintenanceDescription").value="";msg("maintenanceMsg","تم تسجيل إيراد الصيانة في درج الصيانة.",true);await loadBranchReview();await loadDailyReport();await loadMovementHistory()}catch(e){msg("maintenanceMsg",e.message)}
 };
 $("saveHassanWithdraw").onclick=async()=>{
- const amount=Math.round(Number($("hassanWithdrawAmount").value)*100),description=$("hassanWithdrawDescription").value.trim();
- if(!Number.isSafeInteger(amount)||amount<=0||!description){msg("hassanWithdrawMsg","اكتب المبلغ واسم الحركة.");return}
+ const amountValue=Number($("hassanWithdrawAmount").value),amount=amountValue*100,description=$("hassanWithdrawDescription").value.trim();
+ if(!Number.isSafeInteger(amountValue)||amountValue<=0||!Number.isSafeInteger(amount)||!description){msg("hassanWithdrawMsg","اكتب المبلغ واسم الحركة.");return}
  if(!confirm("تأكيد سحب المبلغ من الدرج المحدد؟"))return;
  try{await api("/api/hassan-drawer-withdrawals",{method:"POST",body:JSON.stringify({branch_id:activeBranch,drawer_key:$("hassanDrawerKey").value,amount_minor:amount,description})});$("hassanWithdrawAmount").value="";$("hassanWithdrawDescription").value="";msg("hassanWithdrawMsg","تم تسجيل السحب وتحديث رصيد الدرج.",true);await loadBranchReview();await loadDailyReport();await loadMovementHistory()}catch(e){msg("hassanWithdrawMsg",e.message)}
 };
 $("saveBasicDrawer").onclick=async()=>{
-  const amount=Math.round(Number($("basicDrawerAmount").value)*100);
+  const amountValue=Number($("basicDrawerAmount").value),amount=amountValue*100;
   const description=$("basicDrawerDescription").value.trim();
-  if(!Number.isSafeInteger(amount)||amount<=0||!description){msg("basicDrawerMsg","اكتب مبلغًا صحيحًا واسم الشخص أو المعاملة.");return}
+  if(!Number.isSafeInteger(amountValue)||amountValue<=0||!Number.isSafeInteger(amount)||!description){msg("basicDrawerMsg","اكتب مبلغًا صحيحًا واسم الشخص أو المعاملة.");return}
   try{
     await api("/api/basic-drawer-movements",{method:"POST",body:JSON.stringify({branch_id:activeBranch,movement_type:$("basicDrawerType").value,amount_minor:amount,description})});
     $("basicDrawerAmount").value="";$("basicDrawerDescription").value="";
