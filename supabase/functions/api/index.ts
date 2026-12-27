@@ -227,10 +227,10 @@ Deno.serve(async req => {
       return reply(data,201);
     }
     if(path==="/hassan-drawer-withdrawals"&&req.method==="POST"){
-      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor),drawer=String(x.drawer_key||""),description=String(x.description||"سحب من الدرج").trim()||"سحب من الدرج";
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||""),amount=Number(x.amount_minor),drawer=String(x.drawer_key||""),description=String(x.description||"").trim();
       if(!["owner","system_manager"].includes(u.role))return reply({error:"سحب الأدراج من صلاحيات الإدارة فقط."},403);
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بالسحب من هذا الفرع."},403);
-      if(!["basic","accessory","transaction_profit","maintenance"].includes(drawer)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||description.length>180)return reply({error:"راجع الدرج والمبلغ وسبب السحب."},400);
+      if(!["basic","accessory","transaction_profit","maintenance"].includes(drawer)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||!description||description.length>180)return reply({error:"راجع الدرج والمبلغ واسم الحركة."},400);
       const {data,error}=await db.rpc("smsm_record_drawer_movement",{p_user_id:u.id,p_branch_id:b,p_drawer_key:drawer,p_movement_type:"withdrawal",p_amount_minor:amount,p_description:description});
       if(error)return reply({error:error.message||"تعذر السحب من الدرج."},400);
       return reply(data,201);
