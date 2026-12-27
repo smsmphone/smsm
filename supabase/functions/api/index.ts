@@ -235,19 +235,36 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر السحب من الدرج."},400);
       return reply(data,201);
     }
+    if(path==="/independent-returns"&&req.method==="GET"){
+      const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة مرتجعات هذا الفرع."},403);
+      const {data,error}=await db.from("sale_returns").select("id,invoice_number,total_minor,note,created_at").eq("branch_id",b).is("sale_id",null).order("created_at",{ascending:false}).limit(30);
+      if(error)throw error;return reply({returns:data||[],branch_id:b});
+    }
+    if(path==="/independent-returns"&&req.method==="POST"){
+      const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
+      if(!b||!canBranch(u,b))return reply({error:"غير مسموح بتسجيل مرتجع في هذا الفرع."},403);
+      if(!Array.isArray(x.items)||!x.items.length||x.items.length>50)return reply({error:"أضف صنفًا واحدًا على الأقل للمرتجع."},400);
+      const items=x.items.map((it:any)=>({product_id:String(it.product_id||""),quantity_milli:Number(it.quantity_milli),unit_price_minor:Number(it.unit_price_minor)}));
+      if(items.some((it:any)=>!it.product_id||!Number.isSafeInteger(it.quantity_milli)||it.quantity_milli<=0||!Number.isSafeInteger(it.unit_price_minor)||it.unit_price_minor<=0))return reply({error:"راجع أصناف المرتجع والكميات والأسعار."},400);
+      if(new Set(items.map((it:any)=>it.product_id)).size!==items.length)return reply({error:"لا تكرر المنتج نفسه في أكثر من سطر."},400);
+      const {data,error}=await db.rpc("smsm_create_independent_return",{p_user_id:u.id,p_branch_id:b,p_items:items,p_note:String(x.note||"").slice(0,500)});
+      if(error)return reply({error:error.message||"تعذر تسجيل المرتجع المستقل."},400);
+      return reply(data,201);
+    }
     if(path==="/sales"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بالبيع في هذا الفرع."},403);
       if(!Array.isArray(x.items)||x.items.length===0||x.items.length>100)return reply({error:"أضف المنتجات إلى الفاتورة."},400);
       const items=[];
       for(const item of x.items){
-        const product_id=String(item.product_id||""),quantity=Number(item.quantity);
-        if(!product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000)return reply({error:"راجع المنتجات والكميات."},400);
-        items.push({product_id,quantity_milli:Math.round(quantity*1000)});
+        const product_id=String(item.product_id||""),quantity=Number(item.quantity),price=item.unit_price_minor===undefined?null:Number(item.unit_price_minor);
+        if(!product_id||!Number.isFinite(quantity)||quantity<=0||quantity>100000||(price!==null&&(!Number.isSafeInteger(price)||price<0||price>100000000000)))return reply({error:"راجع المنتجات والكميات وأسعار البيع."},400);
+        items.push({product_id,quantity_milli:Math.round(quantity*1000),...(price===null?{}:{unit_price_minor:price})});
       }
       const method=String(x.payment_method||"cash");
       if(method!=="cash")return reply({error:"البيع النقدي فقط متاح حاليًا."},400);
-      const {data,error}=await db.rpc("create_sale",{p_user_id:u.id,p_branch_id:b,p_payment_method:method,p_customer_name:String(x.customer_name||""),p_note:String(x.note||""),p_items:items});
+      const {data,error}=await db.rpc("smsm_create_sale_with_custom_prices",{p_user_id:u.id,p_branch_id:b,p_payment_method:method,p_customer_name:String(x.customer_name||""),p_note:String(x.note||""),p_items:items});
       if(error){console.error("create_sale",error);return reply({error:error.message||"تعذر إتمام البيع."},400);}
       return reply(data,201);
     }
