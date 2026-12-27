@@ -206,11 +206,14 @@ function renderHomeMovementHighlights(drawers,movements){
  const latest=movements.slice(0,5);
  $("homeRecentMovements").innerHTML=latest.length?latest.map(movementHtml).join(""):'<div class="empty">لا توجد حركات مسجلة لهذا الفرع حتى الآن.</div>';
 }
-function renderMaintenanceMovements(movements){
- const box=$("maintenanceMovements");if(!box)return;
- const rows=(movements||[]).filter(x=>x.drawer_key==="maintenance"&&["deposit","withdrawal"].includes(x.movement_type));
- box.innerHTML=rows.length?rows.map(x=>movementHtml(x,true)).join(""):'<div class="empty">لا توجد حركات قابلة للتعديل في درج الصيانة.</div>';
- box.querySelectorAll("[data-edit-cash-movement]").forEach(b=>b.onclick=()=>editCashMovement(b.dataset.editCashMovement));
+async function loadMaintenanceMovements(){
+ const box=$("maintenanceMovements");if(!box||!activeBranch)return;
+ try{
+  const d=await api("/api/cash-movements?branch_id="+encodeURIComponent(activeBranch));
+  const rows=(d.movements||[]).filter(x=>x.drawer_key==="maintenance"&&["deposit","withdrawal"].includes(x.movement_type));
+  box.innerHTML=rows.length?rows.map(x=>movementHtml(x,true)).join(""):'<div class="empty">لا توجد حركات قابلة للتعديل في درج الصيانة.</div>';
+  box.querySelectorAll("[data-edit-cash-movement]").forEach(b=>b.onclick=()=>editCashMovement(b.dataset.editCashMovement));
+ }catch(e){box.textContent=e.message}
 }
 function renderMovementHistory(movements){
  const q=($("movementSearch")?.value||"").trim().toLowerCase();
@@ -220,7 +223,6 @@ function renderMovementHistory(movements){
  });
  $("branchMovements").innerHTML=filtered.length?filtered.map(x=>movementHtml(x,true)).join(""):'<div class="empty">لا توجد حركات مطابقة للبحث والفلاتر.</div>';
  $("branchMovements").querySelectorAll("[data-edit-cash-movement]").forEach(b=>b.onclick=()=>editCashMovement(b.dataset.editCashMovement));
- renderMaintenanceMovements(movements);
 }
 async function loadBranchReview(){
  if(!activeBranch)return;
@@ -419,6 +421,7 @@ async function loadMovementHistory(){
  try{
   const d=await api("/api/cash-movements?"+params.toString());cachedMovements=d.movements||[];
   renderMovementHistory(cachedMovements);
+  await loadMaintenanceMovements();
   runSmartSearch();
  }catch(e){$("branchMovements").textContent=e.message}
 }
