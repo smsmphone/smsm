@@ -251,6 +251,15 @@ Deno.serve(async req => {
       const {data,error}=await db.from("sale_returns").select("id,sale_id,invoice_number,total_minor,note,created_at,cancelled_at,sale_return_items(product_id,quantity_milli,unit_price_minor,product_name_snapshot,sale_item_id)").eq("branch_id",b).order("created_at",{ascending:false}).limit(30);
       if(error)throw error;return reply({returns:data||[],branch_id:b});
     }
+    const linkedReturnEditMatch=path.match(/^\/sale-returns\/([^/]+)$/);
+    if(linkedReturnEditMatch&&req.method==="PATCH"){
+      const x=await req.json(),items=Array.isArray(x.items)?x.items.map((it:any)=>({sale_item_id:String(it.sale_item_id||""),quantity_milli:Number(it.quantity_milli)})):[];
+      if(!items.length||items.some((it:any)=>!it.sale_item_id||!Number.isSafeInteger(it.quantity_milli)||it.quantity_milli<=0)||new Set(items.map((it:any)=>it.sale_item_id)).size!==items.length)return reply({error:"راجع أصناف المرتجع وكمياتها."},400);
+      const {data:r,error:re}=await db.from("sale_returns").select("id,branch_id,sale_id").eq("id",linkedReturnEditMatch[1]).maybeSingle();
+      if(re)throw re;if(!r||r.sale_id===null||!canBranch(u,r.branch_id))return reply({error:"هذه ليست فاتورة مرتجع مرتبطة أو غير مسموح."},404);
+      const {data,error}=await db.rpc("smsm_update_linked_return",{p_user_id:u.id,p_return_id:r.id,p_items:items,p_note:String(x.note||"").slice(0,500)});
+      if(error)return reply({error:error.message||"تعذر تعديل المرتجع المرتبط."},400);return reply(data);
+    }
     const returnCancelMatch=path.match(/^\/sale-returns\/([^/]+)$/);
     if(returnCancelMatch&&req.method==="DELETE"){
       const {data:r,error:re}=await db.from("sale_returns").select("id,branch_id").eq("id",returnCancelMatch[1]).maybeSingle();
