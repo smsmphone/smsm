@@ -375,10 +375,18 @@ Deno.serve(async req => {
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
       const {data,error}=await db.from("financial_transactions")
-        .select("id,transaction_type,amount_minor,commission_minor,note,created_at,created_by,cancelled_at,users(display_name)")
+        .select("id,transaction_type,amount_minor,commission_minor,note,created_at,created_by,cancelled_at")
         .eq("branch_id",b).order("created_at",{ascending:false}).limit(100);
       if(error)throw error;
-      return reply({transactions:data||[]});
+      const rows=data||[];
+      const creatorIds=[...new Set(rows.map(x=>x.created_by).filter(Boolean))];
+      let creatorNames=new Map<string,string>();
+      if(creatorIds.length){
+        const {data:creators,error:creatorError}=await db.from("users").select("id,display_name").in("id",creatorIds);
+        if(creatorError)throw creatorError;
+        creatorNames=new Map((creators||[]).map(x=>[x.id,x.display_name||""]));
+      }
+      return reply({transactions:rows.map(x=>({...x,users:x.created_by?{display_name:creatorNames.get(x.created_by)||""}:null}))});
     }
     const financialCancelMatch=path.match(/^\/financial-transactions\/([^/]+)$/);
     if(financialCancelMatch&&req.method==="DELETE"){
