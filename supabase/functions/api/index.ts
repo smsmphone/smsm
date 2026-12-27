@@ -331,7 +331,7 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر تعديل المعاملة."},400);
       return reply(data);
     }
-    const cashMovementEditMatch=path.match(/^\\/cash-movements\\/([^/]+)$/);
+    const cashMovementEditMatch=path.match(/^\/cash-movements\/([^/]+)$/);
     if(cashMovementEditMatch&&req.method==="PATCH"){
       const x=await req.json(),amount=Number(x.amount_minor),drawer=String(x.drawer_key||""),type=String(x.movement_type||""),description=String(x.description||"").trim();
       const {data:movement,error:mev}=await db.from("cash_movements").select("id,branch_id,movement_type").eq("id",cashMovementEditMatch[1]).maybeSingle();
