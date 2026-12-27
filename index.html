@@ -453,6 +453,8 @@ async function loadDailyReport(){
   $("dailyReportDateLabel").textContent=(branches.find(b=>b.id===activeBranch)?.name||"الفرع")+" · "+new Date(date+"T12:00:00").toLocaleDateString("ar-EG");
   $("dailyReport").innerHTML='<div class="report-grid">'+
    '<div class="report-stat"><small>إجمالي المبيعات</small><strong>'+reviewMoney(d.sales_minor)+'</strong></div>'+
+   '<div class="report-stat"><small>المرتجعات</small><strong>'+reviewMoney(d.returns_minor)+'</strong></div>'+
+   '<div class="report-stat"><small>صافي المبيعات</small><strong>'+reviewMoney(d.net_sales_minor)+'</strong></div>'+
    '<div class="report-stat"><small>تحصيل نقدي</small><strong>'+reviewMoney(d.cash_collected_minor)+'</strong></div>'+
    '<div class="report-stat"><small>تحصيل بطاقة</small><strong>'+reviewMoney(d.card_collected_minor)+'</strong></div>'+
    '<div class="report-stat"><small>تحصيل محفظة</small><strong>'+reviewMoney(d.wallet_collected_minor)+'</strong></div>'+
