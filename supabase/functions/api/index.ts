@@ -432,13 +432,14 @@ Deno.serve(async req => {
       const {data,error}=await query;if(error)throw error;
       const movements=data||[];
       const creatorIds=[...new Set(movements.map(x=>x.created_by).filter(Boolean))];
-      let creatorNames:Record<string,string>={};
+      let creatorNames:Record<string,string>={},creatorRoles:Record<string,string>={};
       if(creatorIds.length){
-        const {data:creators,error:ce}=await db.from("users").select("id,display_name").in("id",creatorIds);
+        const {data:creators,error:ce}=await db.from("users").select("id,display_name,role").in("id",creatorIds);
         if(ce)throw ce;
         creatorNames=Object.fromEntries((creators||[]).map(x=>[x.id,x.display_name]));
+        creatorRoles=Object.fromEntries((creators||[]).map(x=>[x.id,x.role]));
       }
-      return reply({movements:movements.map(x=>({...x,created_by_name:creatorNames[x.created_by]||null})),branch_id:b});
+      return reply({movements:movements.map(x=>({...x,created_by_name:creatorNames[x.created_by]||null,created_by_role:creatorRoles[x.created_by]||null})),branch_id:b});
     }
     if(path==="/daily-report"&&req.method==="GET"){
       const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
