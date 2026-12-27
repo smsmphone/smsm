@@ -248,8 +248,24 @@ Deno.serve(async req => {
     if(path==="/independent-returns"&&req.method==="GET"){
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح بمراجعة مرتجعات هذا الفرع."},403);
-      const {data,error}=await db.from("sale_returns").select("id,invoice_number,total_minor,note,created_at").eq("branch_id",b).is("sale_id",null).order("created_at",{ascending:false}).limit(30);
+      const {data,error}=await db.from("sale_returns").select("id,sale_id,invoice_number,total_minor,note,created_at,cancelled_at,sale_return_items(product_id,quantity_milli,unit_price_minor,product_name_snapshot,sale_item_id)").eq("branch_id",b).order("created_at",{ascending:false}).limit(30);
       if(error)throw error;return reply({returns:data||[],branch_id:b});
+    }
+    const returnCancelMatch=path.match(/^\/sale-returns\/([^/]+)$/);
+    if(returnCancelMatch&&req.method==="DELETE"){
+      const {data:r,error:re}=await db.from("sale_returns").select("id,branch_id").eq("id",returnCancelMatch[1]).maybeSingle();
+      if(re)throw re;if(!r||!canBranch(u,r.branch_id))return reply({error:"فاتورة المرتجع غير موجودة أو غير مسموح."},404);
+      const {data,error}=await db.rpc("smsm_cancel_sale_return",{p_user_id:u.id,p_return_id:r.id});
+      if(error)return reply({error:error.message||"تعذر إلغاء المرتجع."},400);return reply(data);
+    }
+    const independentReturnEditMatch=path.match(/^\/independent-returns\/([^/]+)$/);
+    if(independentReturnEditMatch&&req.method==="PATCH"){
+      const x=await req.json(),items=Array.isArray(x.items)?x.items.map((it:any)=>({product_id:String(it.product_id||""),quantity_milli:Number(it.quantity_milli),unit_price_minor:Number(it.unit_price_minor)})):[];
+      if(!items.length||items.some((it:any)=>!it.product_id||!Number.isSafeInteger(it.quantity_milli)||it.quantity_milli<=0||!Number.isSafeInteger(it.unit_price_minor)||it.unit_price_minor<=0)||new Set(items.map((it:any)=>it.product_id)).size!==items.length)return reply({error:"راجع أصناف المرتجع والكميات والأسعار."},400);
+      const {data:r,error:re}=await db.from("sale_returns").select("id,branch_id,sale_id").eq("id",independentReturnEditMatch[1]).maybeSingle();
+      if(re)throw re;if(!r||r.sale_id!==null||!canBranch(u,r.branch_id))return reply({error:"هذه ليست فاتورة مرتجع مستقلة أو غير مسموح."},404);
+      const {data,error}=await db.rpc("smsm_update_independent_return",{p_user_id:u.id,p_return_id:r.id,p_items:items,p_note:String(x.note||"").slice(0,500)});
+      if(error)return reply({error:error.message||"تعذر تعديل المرتجع."},400);return reply(data);
     }
     if(path==="/independent-returns"&&req.method==="POST"){
       const x=await req.json(),b=String(x.branch_id||u.branch_id||"");
@@ -290,7 +306,7 @@ Deno.serve(async req => {
       if(se)throw se;if(!sale||!canBranch(u,sale.branch_id))return reply({error:"الفاتورة غير موجودة أو غير مسموح."},404);
       const {data:items,error}=await db.from("sale_items").select("id,product_id,product_name_snapshot,quantity_milli,unit_price_minor,line_total_minor").eq("sale_id",sale.id);
       if(error)throw error;
-      const {data:returns,error:re}=await db.from("sale_return_items").select("sale_item_id,quantity_milli").in("return_id",(await db.from("sale_returns").select("id").eq("sale_id",sale.id)).data?.map(x=>x.id)||[]);
+      const {data:returns,error:re}=await db.from("sale_return_items").select("sale_item_id,quantity_milli").in("return_id",(await db.from("sale_returns").select("id").eq("sale_id",sale.id).is("cancelled_at",null)).data?.map(x=>x.id)||[]);
       if(re)throw re;
       const returned=new Map<string,number>();for(const r of returns||[])returned.set(r.sale_item_id,(returned.get(r.sale_item_id)||0)+Number(r.quantity_milli));
       return reply({sale,items:(items||[]).map(x=>({...x,returned_quantity_milli:returned.get(x.id)||0,remaining_quantity_milli:Number(x.quantity_milli)-(returned.get(x.id)||0)}))});
@@ -306,6 +322,13 @@ Deno.serve(async req => {
       const {data,error}=await db.rpc("smsm_create_sale_return",{p_user_id:u.id,p_sale_id:sale.id,p_items:items,p_note:String(x.note||"")});
       if(error)return reply({error:error.message||"تعذر تسجيل المرتجع."},400);
       return reply(data,201);
+    }
+    const saleCancelMatch=path.match(/^\/sales\/([^/]+)$/);
+    if(saleCancelMatch&&req.method==="DELETE"){
+      const {data:sale,error:se}=await db.from("sales").select("id,branch_id").eq("id",saleCancelMatch[1]).maybeSingle();
+      if(se)throw se;if(!sale||!canBranch(u,sale.branch_id))return reply({error:"الفاتورة غير موجودة أو غير مسموح."},404);
+      const {data,error}=await db.rpc("smsm_cancel_sale_invoice",{p_user_id:u.id,p_sale_id:sale.id});
+      if(error)return reply({error:error.message||"تعذر إلغاء الفاتورة."},400);return reply(data);
     }
     const saleEditMatch=path.match(/^\/sales\/([^/]+)$/);
     if(saleEditMatch&&req.method==="PATCH"){
@@ -343,10 +366,17 @@ Deno.serve(async req => {
       const b=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
       if(!b||!canBranch(u,b))return reply({error:"غير مسموح."},403);
       const {data,error}=await db.from("financial_transactions")
-        .select("id,transaction_type,amount_minor,commission_minor,note,created_at,created_by,users(display_name)")
+        .select("id,transaction_type,amount_minor,commission_minor,note,created_at,created_by,cancelled_at,users(display_name)")
         .eq("branch_id",b).order("created_at",{ascending:false}).limit(100);
       if(error)throw error;
       return reply({transactions:data||[]});
+    }
+    const financialCancelMatch=path.match(/^\/financial-transactions\/([^/]+)$/);
+    if(financialCancelMatch&&req.method==="DELETE"){
+      const {data:t,error:te}=await db.from("financial_transactions").select("id,branch_id").eq("id",financialCancelMatch[1]).maybeSingle();
+      if(te)throw te;if(!t||!canBranch(u,t.branch_id))return reply({error:"المعاملة غير موجودة أو غير مسموح."},404);
+      const {data,error}=await db.rpc("smsm_cancel_financial_transaction",{p_user_id:u.id,p_transaction_id:t.id});
+      if(error)return reply({error:error.message||"تعذر إلغاء المعاملة."},400);return reply(data);
     }
     const financialEditMatch=path.match(/^\/financial-transactions\/([^/]+)$/);
     if(financialEditMatch&&req.method==="PATCH"){
