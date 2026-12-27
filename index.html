@@ -148,6 +148,7 @@
 </div></div>
 <script>
 const $=id=>document.getElementById(id);let me=null,branches=[],activeBranch="",products=[],saleCart=[],independentReturnCart=[],editingIndependentReturnId=null,cachedSales=[],cachedFinancialTransactions=[],cachedMovements=[],sessionToken=localStorage.getItem("smsm_session")||"",refreshToken=localStorage.getItem("smsm_refresh")||"";
+let autoRefreshTimer=null,autoRefreshBusy=false,autoRefreshListeners=false,lastReportRefresh=0;
 const roleNames={owner:"المؤسس — صلاحيات النظام العليا",system_manager:"مدير النظام",employee:"موظف"};
 function storeSession(s){sessionToken=s.access_token;refreshToken=s.refresh_token;localStorage.setItem("smsm_session",sessionToken);localStorage.setItem("smsm_refresh",refreshToken)}
 function clearSession(){sessionToken="";refreshToken="";localStorage.removeItem("smsm_session");localStorage.removeItem("smsm_refresh")}
@@ -173,7 +174,7 @@ function showAuth(setup){$("auth").classList.remove("hidden");$("workspace").cla
 async function start(){try{const h=await api("/api/health",{},false);if(h.setup_required){sessionToken="";localStorage.removeItem("smsm_session");showAuth(true);return}if(!sessionToken||!refreshToken){clearSession();showAuth(false);return}try{const d=await api("/api/me");me=d.user;await enter()}catch(e){if(e.message.includes("تسجيل الدخول")||e.message.includes("الجلسة")){clearSession();showAuth(false);return}throw e}}catch(e){showAuth(false);$("authTitle").textContent="تعذر الاتصال";$("authHint").textContent="تعذر الوصول إلى خادم النظام. تحقق من الإنترنت ثم أعد المحاولة. ("+e.message+")"}}
 async function enter(){$("auth").classList.add("hidden");$("workspace").classList.remove("hidden");$("welcome").textContent="أهلاً، "+me.display_name;$("roleLabel").textContent=roleNames[me.role]||me.role;$("userline").textContent=me.display_name;
 $("branchFormCard").classList.toggle("hidden",me.role!=="owner");$("userFormCard").classList.toggle("hidden",me.role!=="owner");$("provisionUsers").classList.toggle("hidden",me.role!=="owner");$("userListCard").classList.toggle("hidden",me.role!=="owner");$("userAccessNotice").classList.toggle("hidden",me.role==="owner");$("newRole").querySelector('option[value="system_manager"]').hidden=me.role!=="owner";if(me.role==="system_manager")$("newRole").value="employee";$("productFormCard").classList.toggle("hidden",!["owner","system_manager"].includes(me.role));$("hassanWithdrawForm").classList.toggle("hidden",me.role==="employee");$("hassanWithdrawAccess").classList.toggle("hidden",me.role!=="employee");
-await loadBranches();await loadProducts();await loadUsers();await loadSales();await loadFinancialTransactions();await loadBranchReview();setupSmartHome();await loadMovementHistory();await loadDailyReport()}
+await loadBranches();await loadProducts();await loadUsers();await loadSales();await loadFinancialTransactions();await loadBranchReview();setupSmartHome();await loadMovementHistory();await loadDailyReport();startAutoRefresh()}
 
 function updateFinancialHint(){
   $("financialDrawerHint").textContent="قيمة "+($("financialType").value==="withdrawal"?"السحب":"الإيداع")+" لا تؤثر على الدرج الأساسي. العمولة فقط تضاف إلى درج أرباح المعاملات.";
@@ -224,7 +225,7 @@ async function loadBranchReview(){
  $("reviewBranchName").textContent=branches.find(b=>b.id===activeBranch)?.name||"الفرع المحدد";
  $("drawerReview").innerHTML='<div class="empty">جاري تحميل أرصدة الأدراج...</div>';
  try{
-  const d=await api("/api/branch-review?branch_id="+encodeURIComponent(activeBranch));cachedMovements=d.recent_movements||[];if(d.financial_transactions?.length)cachedFinancialTransactions=d.financial_transactions;
+  const d=await api("/api/branch-review?branch_id="+encodeURIComponent(activeBranch));cachedMovements=d.recent_movements||[];if(Array.isArray(d.financial_transactions))cachedFinancialTransactions=d.financial_transactions;
   $("reviewBranchName").textContent="مراجعة مستقلة لفرع "+d.branch.name;
   const drawerOrder=["basic","accessory","transaction_profit","maintenance"],orderedDrawers=drawerOrder.map(k=>d.drawers.find(x=>x.key===k)).filter(Boolean),drawerNames={basic:"الدرج الأساسي",accessory:"درج الإكسسوارات",transaction_profit:"أرباح المعاملات",maintenance:"درج الصيانة"};
   const drawerCards=orderedDrawers.map(x=>'<div class="home-drawer" data-open-drawer="'+x.key+'" role="button" tabindex="0" style="cursor:pointer"><span class="drawer-name">'+esc(drawerNames[x.key]||x.name)+'</span><strong>'+reviewMoney(x.balance_minor)+'</strong><div class="drawer-flow"><span>داخل <b>'+reviewMoney(x.in_minor)+'</b></span><span>خارج <b>'+reviewMoney(x.out_minor)+'</b></span></div><small>اضغط لفتح عمليات الدرج</small></div>').join("");
@@ -425,11 +426,40 @@ async function loadMovementHistory(){
  }catch(e){$("branchMovements").textContent=e.message}
 }
 
+async function refreshLiveData(){
+ if(!me||!activeBranch||document.hidden||autoRefreshBusy)return;
+ autoRefreshBusy=true;
+ try{
+  await loadBranchReview();
+  const activeTab=document.querySelector(".section.active")?.id||"overview";
+  if(activeTab==="review")await loadMovementHistory();
+  else if(activeTab==="sales"){await loadSales();await loadProducts();}
+  else if(activeTab==="financial")await loadFinancialTransactions();
+  else if(activeTab==="maintenance")await loadMaintenanceMovements();
+  else if(activeTab==="products")await loadProducts();
+  else if(activeTab==="overview"){
+   runSmartSearch();
+   if(Date.now()-lastReportRefresh>=30000){lastReportRefresh=Date.now();await loadDailyReport();}
+  }
+ }catch(e){console.warn("Auto refresh:",e.message)}
+ finally{autoRefreshBusy=false}
+}
+function startAutoRefresh(){
+ if(autoRefreshTimer)clearInterval(autoRefreshTimer);
+ autoRefreshTimer=setInterval(refreshLiveData,15000);
+ if(!autoRefreshListeners){
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshLiveData()});
+  window.addEventListener("focus",refreshLiveData);
+  autoRefreshListeners=true;
+ }
+}
+function stopAutoRefresh(){if(autoRefreshTimer){clearInterval(autoRefreshTimer);autoRefreshTimer=null}}
 function switchTab(id){
  const target=$(id);if(!target)return;
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));
  document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id===id));
  target.scrollIntoView({behavior:"smooth",block:"start"});
+ refreshLiveData();
 }
 function runSmartSearch(){
  const q=($("smartSearch").value||"").trim().toLowerCase();
@@ -500,7 +530,7 @@ function setupSmartHome(){
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("setupBtn").onclick=async()=>{try{const d=await api("/api/setup",{method:"POST",body:JSON.stringify({display_name:$("setupName").value,username:$("setupUser").value,password:$("setupPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
 $("loginBtn").onclick=async()=>{try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({username:$("loginUser").value,password:$("loginPass").value})},false);me=d.user;storeSession(d.session);await enter()}catch(e){msg("authMsg",e.message)}};
-$("logoutBtn").onclick=async()=>{try{await api("/api/logout",{method:"POST",body:JSON.stringify({refresh_token:refreshToken})})}catch(e){}finally{me=null;clearSession();showAuth(false)}};
+$("logoutBtn").onclick=async()=>{try{await api("/api/logout",{method:"POST",body:JSON.stringify({refresh_token:refreshToken})})}catch(e){}finally{stopAutoRefresh();me=null;clearSession();showAuth(false)}};
 $("branchPicker").onchange=async()=>{activeBranch=$("branchPicker").value;saleCart=[];independentReturnCart=[];renderIndependentReturnCart();await loadProducts();await loadSales();await loadFinancialTransactions();await loadBranchReview();await loadMovementHistory();renderSaleCart();runSmartSearch();await loadDailyReport()};
 $("refreshReview").onclick=async()=>{await loadBranchReview();await loadMovementHistory()};
 $("filterMovements").onclick=loadMovementHistory;
