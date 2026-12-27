@@ -309,7 +309,7 @@ async function editFinancialTransaction(id){
   const note=prompt("ملاحظات:",tx.note||"");if(note===null)return;
   if(!confirm("سيتم عكس الحركات السابقة وتسجيل الحركات المصححة مع الاحتفاظ بسجل المراجعة. متابعة؟"))return;
   await api("/api/financial-transactions/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({transaction_type:type,amount_minor:Math.round(Number(amount)*100),commission_minor:Math.round(Number(commission)*100),note})});
-  alert("تم تصحيح المعاملة وتوثيق التعديل.");await loadBranchReview();await loadDailyReport();
+  alert("تم تصحيح المعاملة وتوثيق التعديل.");await loadFinancialTransactions();await loadBranchReview();await loadMovementHistory();await loadDailyReport();
  }catch(e){alert(e.message)}
 }
 async function returnSale(saleId){
