@@ -448,14 +448,16 @@ Deno.serve(async req => {
       if(!from||!to||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||end-start>25*60*60*1000)
         return reply({error:"فترة التقرير غير صحيحة."},400);
       const fromDb=dbUtcText(start),toDb=dbUtcText(end);
-      const [{data:sales,error:se},{data:transactions,error:te}]=await Promise.all([
-        db.from("sales").select("id,total_minor,paid_minor,payment_method").eq("branch_id",b).eq("status","completed").gte("created_at",fromDb).lt("created_at",toDb),
-        db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).is("cancelled_at",null).gte("created_at",fromDb).lt("created_at",toDb)
+      const [{data:sales,error:se},{data:transactions,error:te},{data:returns,error:re}]=await Promise.all([
+        db.from("sales").select("id,total_minor,paid_minor,payment_method").eq("branch_id",b).in("status",["completed","refunded"]).gte("created_at",fromDb).lt("created_at",toDb),
+        db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).is("cancelled_at",null).gte("created_at",fromDb).lt("created_at",toDb),
+        db.from("sale_returns").select("id,total_minor").eq("branch_id",b).is("cancelled_at",null).gte("created_at",fromDb).lt("created_at",toDb)
       ]);
-      if(se||te)throw se||te;
+      if(se||te||re)throw se||te||re;
+      const grossSales=(sales||[]).reduce((sum,x)=>sum+Number(x.total_minor||0),0),returnsTotal=(returns||[]).reduce((sum,x)=>sum+Number(x.total_minor||0),0);
       return reply({
         branch_id:b,sales_count:(sales||[]).length,
-        sales_minor:(sales||[]).reduce((sum,x)=>sum+Number(x.total_minor||0),0),
+        sales_minor:grossSales,returns_count:(returns||[]).length,returns_minor:returnsTotal,net_sales_minor:grossSales-returnsTotal,
         cash_collected_minor:(sales||[]).filter(x=>x.payment_method==="cash").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
         card_collected_minor:(sales||[]).filter(x=>x.payment_method==="card").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
         wallet_collected_minor:(sales||[]).filter(x=>x.payment_method==="wallet").reduce((sum,x)=>sum+Number(x.paid_minor||0),0),
