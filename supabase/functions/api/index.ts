@@ -50,7 +50,7 @@ async function createAuthAccount(input: { username: string; password: string; di
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store"
 };
