@@ -426,6 +426,7 @@ async function loadMovementHistory(){
  }catch(e){$("branchMovements").textContent=e.message}
 }
 
+// تحديث تلقائي للبيانات دون إعادة تحميل الصفحة.
 async function refreshLiveData(){
  if(!me||!activeBranch||document.hidden||autoRefreshBusy)return;
  autoRefreshBusy=true;
