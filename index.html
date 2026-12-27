@@ -184,15 +184,17 @@ async function loadFinancialTransactions(){
   if(!activeBranch)return;
   try{
     const d=await api("/api/financial-transactions?branch_id="+encodeURIComponent(activeBranch));cachedFinancialTransactions=d.transactions||[];
-    $("financialList").innerHTML=d.transactions.length?d.transactions.map(x=>'<div class="item"><div><b>'+(x.transaction_type==="withdrawal"?"سحب":"إيداع")+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.users?.display_name||"")+'</div></div><div style="text-align:left"><b>'+(x.amount_minor/100).toLocaleString("ar-EG")+' ج</b><div class="muted">عمولة '+(x.commission_minor/100).toLocaleString("ar-EG")+' ج</div></div></div>').join(""):'<div class="empty">لا توجد معاملات بعد.</div>';
+    $("financialList").innerHTML=d.transactions.length?d.transactions.map(x=>'<div class="item"><div><b>'+(x.transaction_type==="withdrawal"?"سحب":"إيداع")+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.users?.display_name||"")+'</div><button class="soft small" data-edit-financial="'+x.id+'">تعديل المعاملة</button></div><div style="text-align:left"><b>'+(x.amount_minor/100).toLocaleString("ar-EG")+' ج</b><div class="muted">عمولة '+(x.commission_minor/100).toLocaleString("ar-EG")+' ج</div></div></div>').join(""):'<div class="empty">لا توجد معاملات بعد.</div>';
+    $("financialList").querySelectorAll("[data-edit-financial]").forEach(b=>b.onclick=()=>editFinancialTransaction(b.dataset.editFinancial));
   }catch(e){$("financialList").textContent=e.message}
 }
 function reviewMoney(v){return (Number(v||0)/100).toLocaleString("ar-EG",{minimumFractionDigits:2,maximumFractionDigits:2})+" ج";}
 function reviewMovementLabel(t){return ({sale_income:"مبيعات",expense:"مصروف",deposit:"إيداع",withdrawal:"سحب",opening_balance:"رصيد افتتاحي",refund:"مرتجع"})[t]||t||"حركة";}
-function movementHtml(x){
+function movementHtml(x,editable=false){
  const drawerName=({basic:"الأساسي",accessory:"الإكسسوارات",transaction_profit:"أرباح المعاملات",maintenance:"الصيانة"})[x.drawer_key]||"الأساسي";
  const direction=["withdrawal","expense","refund"].includes(x.movement_type)?"خارج":"داخل";
- return '<div class="review-line"><div><b>'+esc(reviewMovementLabel(x.movement_type))+' · '+esc(direction)+'</b><div class="muted">'+esc(x.description||"بدون سبب مسجل")+' · '+new Date(x.created_at).toLocaleString("ar-EG")+'</div><div class="muted">'+esc(drawerName)+' · المنفذ: '+esc(x.created_by_name||"غير محدد")+'</div></div><b>'+reviewMoney(x.amount_minor)+'</b></div>';
+ const edit=editable&&["deposit","withdrawal"].includes(x.movement_type)?'<button class="soft small" data-edit-cash-movement="'+esc(x.id)+'">تعديل الحركة</button>':"";
+ return '<div class="review-line"><div><b>'+esc(reviewMovementLabel(x.movement_type))+' · '+esc(direction)+'</b><div class="muted">'+esc(x.description||"بدون سبب مسجل")+' · '+new Date(x.created_at).toLocaleString("ar-EG")+'</div><div class="muted">'+esc(drawerName)+' · المنفذ: '+esc(x.created_by_name||"غير محدد")+'</div>'+edit+'</div><b>'+reviewMoney(x.amount_minor)+'</b></div>';
 }
 function renderHomeMovementHighlights(drawers,movements){
  const negative=drawers.filter(x=>Number(x.balance_minor||0)<0);
@@ -210,7 +212,8 @@ function renderMovementHistory(movements){
   const hay=[reviewMovementLabel(x.movement_type),x.description,x.created_by_name,x.amount_minor,({basic:"الأساسي",accessory:"الإكسسوارات",transaction_profit:"أرباح المعاملات",maintenance:"الصيانة"})[x.drawer_key]||"الأساسي"].join(" ").toLowerCase();
   return !q||hay.includes(q);
  });
- $("branchMovements").innerHTML=filtered.length?filtered.map(movementHtml).join(""):'<div class="empty">لا توجد حركات مطابقة للبحث والفلاتر.</div>';
+ $("branchMovements").innerHTML=filtered.length?filtered.map(x=>movementHtml(x,true)).join(""):'<div class="empty">لا توجد حركات مطابقة للبحث والفلاتر.</div>';
+ $("branchMovements").querySelectorAll("[data-edit-cash-movement]").forEach(b=>b.onclick=()=>editCashMovement(b.dataset.editCashMovement));
 }
 async function loadBranchReview(){
  if(!activeBranch)return;
@@ -273,11 +276,34 @@ function renderSaleProducts(){const opts=products.filter(p=>p.is_active!==0).map
 function renderSaleCart(){const el=$("saleCart");if(!el)return;if(!saleCart.length){el.innerHTML='<div class="empty">لم تتم إضافة أصناف.</div>';return}let total=0;el.innerHTML=saleCart.map((it,i)=>{const p=products.find(x=>x.id===it.product_id);const line=Math.round(it.quantity*Number(p.default_price_minor||0)/1000);total+=line;return '<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+it.quantity.toLocaleString("ar-EG")+' × '+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج</div></div><div style="text-align:left"><b>'+(line/100).toLocaleString("ar-EG")+' ج</b><button class="danger small" data-remove-cart="'+i+'">حذف</button></div></div>'}).join("")+'<div class="item"><b>الإجمالي</b><b>'+(total/100).toLocaleString("ar-EG")+' ج</b></div>';el.querySelectorAll("[data-remove-cart]").forEach(b=>b.onclick=()=>{saleCart.splice(Number(b.dataset.removeCart),1);renderSaleCart()})}
 
 async function loadSales(){if(!activeBranch){$("salesList").innerHTML='<div class="empty">أنشئ فرعًا أولًا لعرض الفواتير.</div>';return}try{const d=await api("/api/sales?branch_id="+encodeURIComponent(activeBranch));cachedSales=d.sales||[];$("salesList").innerHTML=d.sales.length?d.sales.map(x=>'<div class="item"><div><b>'+esc(x.invoice_number)+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.customer_name||"عميل نقدي")+' · '+(x.status==="refunded"?"مرتجع بالكامل": "بيع")+'</div></div><div style="text-align:left"><b>'+(x.total_minor/100).toLocaleString("ar-EG")+' ج</b><div class="actions"><button class="soft small" data-return-sale="'+x.id+'">مرتجع</button><button class="soft small" data-edit-sale="'+x.id+'">تعديل بيانات</button></div></div></div>').join(""):'<div class="empty">لا توجد فواتير بعد.</div>';$("salesList").querySelectorAll("[data-return-sale]").forEach(b=>b.onclick=()=>returnSale(b.dataset.returnSale));$("salesList").querySelectorAll("[data-edit-sale]").forEach(b=>b.onclick=()=>editSale(b.dataset.editSale))}catch(e){$("salesList").textContent=e.message}}
+async function editCashMovement(id){
+ try{
+  const movement=(cachedMovements||[]).find(x=>x.id===id);
+  if(!movement){alert("الحركة غير موجودة في السجل الحالي؛ حدّث السجل وحاول مرة أخرى.");return}
+  const drawerOptions=[["basic","الدرج الأساسي"],["accessory","درج الإكسسوارات"],["transaction_profit","أرباح المعاملات"],["maintenance","درج الصيانة"]];
+  const drawerMenu=drawerOptions.map((x,i)=>(i+1)+") "+x[1]).join("\n");
+  const drawerChoice=prompt("اختر الدرج:\n"+drawerMenu,String(drawerOptions.findIndex(x=>x[0]===movement.drawer_key)+1));if(drawerChoice===null)return;
+  const drawer=drawerOptions[Number(drawerChoice)-1]?.[0];if(!drawer){alert("اختيار الدرج غير صحيح.");return}
+  const typeChoice=prompt("نوع الحركة: 1 إيداع، 2 سحب",movement.movement_type==="deposit"?"1":"2");if(typeChoice===null)return;
+  const type=typeChoice.trim()==="1"?"deposit":typeChoice.trim()==="2"?"withdrawal":"";
+  if(!type){alert("اختيار النوع غير صحيح.");return}
+  const amount=prompt("المبلغ بالجنيه:",String(Number(movement.amount_minor)/100));if(amount===null)return;
+  const description=prompt("اسم الشخص أو سبب الحركة:",movement.description||"");if(description===null)return;
+  const amountMinor=Math.round(Number(amount)*100);
+  if(!Number.isSafeInteger(amountMinor)||amountMinor<=0){alert("المبلغ غير صحيح.");return}
+  if(!confirm("تأكيد تعديل الحركة؟ سيتم التحقق من رصيد الدرج وتسجيل التعديل في سجل المراجعة."))return;
+  await api("/api/cash-movements/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({drawer_key:drawer,movement_type:type,amount_minor:amountMinor,description})});
+  alert("تم تعديل الحركة وتحديث رصيد الدرج.");
+  await loadBranchReview();await loadMovementHistory();await loadDailyReport();
+ }catch(e){alert(e.message)}
+}
 async function editFinancialTransaction(id){
  try{
   const d=await api("/api/financial-transactions?branch_id="+encodeURIComponent(activeBranch));
   const tx=(d.transactions||[]).find(x=>x.id===id);if(!tx){alert("المعاملة غير موجودة.");return}
-  const type=prompt("نوع المعاملة: اكتب deposit للإيداع أو withdrawal للسحب",tx.transaction_type);if(type===null)return;
+  const typeChoice=prompt("نوع المعاملة: اكتب 1 للإيداع أو 2 للسحب",tx.transaction_type==="deposit"?"1":"2");if(typeChoice===null)return;
+  const type=typeChoice.trim()==="1"?"deposit":typeChoice.trim()==="2"?"withdrawal":"";
+  if(!type){alert("اختيار النوع غير صحيح.");return}
   const amount=prompt("قيمة المعاملة بالجنيه:",String(tx.amount_minor/100));if(amount===null)return;
   const commission=prompt("العمولة بالجنيه:",String(tx.commission_minor/100));if(commission===null)return;
   const note=prompt("ملاحظات:",tx.note||"");if(note===null)return;
