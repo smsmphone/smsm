@@ -331,6 +331,17 @@ Deno.serve(async req => {
       if(error)return reply({error:error.message||"تعذر تعديل المعاملة."},400);
       return reply(data);
     }
+    const cashMovementEditMatch=path.match(/^\\/cash-movements\\/([^/]+)$/);
+    if(cashMovementEditMatch&&req.method==="PATCH"){
+      const x=await req.json(),amount=Number(x.amount_minor),drawer=String(x.drawer_key||""),type=String(x.movement_type||""),description=String(x.description||"").trim();
+      const {data:movement,error:mev}=await db.from("cash_movements").select("id,branch_id,movement_type").eq("id",cashMovementEditMatch[1]).maybeSingle();
+      if(mev)throw mev;if(!movement||!canBranch(u,movement.branch_id))return reply({error:"الحركة غير موجودة أو غير مسموح."},404);
+      if(!["deposit","withdrawal"].includes(movement.movement_type))return reply({error:"تعديل حركات السحب والإيداع فقط متاح من هنا."},400);
+      if(!["basic","accessory","transaction_profit","maintenance"].includes(drawer)||!["deposit","withdrawal"].includes(type)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||description.length>180)return reply({error:"راجع الدرج ونوع الحركة والمبلغ والسبب."},400);
+      const {data,error}=await db.rpc("smsm_update_drawer_movement",{p_user_id:u.id,p_movement_id:movement.id,p_drawer_key:drawer,p_movement_type:type,p_amount_minor:amount,p_description:description});
+      if(error)return reply({error:error.message||"تعذر تعديل حركة الدرج."},400);
+      return reply(data);
+    }
     if(path==="/cash-movements"&&req.method==="GET"){
       const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
       const from=params.get("from")||"",to=params.get("to")||"",type=params.get("movement_type")||"";
