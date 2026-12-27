@@ -112,7 +112,6 @@
     <button class="primary" id="saveBasicDrawer" style="width:100%;margin-top:12px">تسجيل الحركة</button>
     <div id="basicDrawerMsg"></div>
   </div>
-  <div class="card"><div class="title">سجل معاملات فوري والمحافظ</div><div class="muted">عرض وتعديل وإلغاء المعاملات المسجلة لهذا الفرع. العمولة فقط تؤثر على درج أرباح المعاملات.</div><div id="basicFinancialList" class="muted">جاري تحميل المعاملات...</div></div>
 </section>
 <section class="section" id="maintenance">
  <div class="card"><div class="title">درج الصيانة</div><div class="muted">سجل قيمة كل عملية صيانة باسمها، وتضاف تلقائيًا إلى درج الصيانة الخاص بالفرع الحالي.</div><label class="field">اسم عملية الصيانة أو العميل</label><input id="maintenanceDescription" maxlength="180" placeholder="مثال: تغيير شاشة — أحمد"><label class="field">قيمة الصيانة بالجنيه</label><input id="maintenanceAmount" type="number" min="1" step="1" placeholder="0.00"><button class="primary" id="saveMaintenance" style="width:100%;margin-top:12px">تسجيل إيراد الصيانة</button><div id="maintenanceMsg"></div></div><div class="card"><div class="title">حركات درج الصيانة</div><div class="muted">تقدر تعدّل أي إيداع أو سحب مسجل في درج الصيانة من هنا.</div><div id="maintenanceMovements" class="muted">جاري تحميل الحركات...</div></div>
@@ -180,19 +179,13 @@ await loadBranches();await loadProducts();await loadUsers();await loadSales();aw
 function updateFinancialHint(){
   $("financialDrawerHint").textContent="قيمة "+($("financialType").value==="withdrawal"?"السحب":"الإيداع")+" لا تؤثر على الدرج الأساسي. العمولة فقط تضاف إلى درج أرباح المعاملات.";
 }
-function renderFinancialTransactionList(target){
- if(!target)return;
- target.innerHTML=cachedFinancialTransactions.length?cachedFinancialTransactions.map(x=>'<div class="item"><div><b>'+(x.transaction_type==="withdrawal"?"سحب":"إيداع")+(x.cancelled_at?" · ملغاة":"")+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.users?.display_name||"")+'</div><div class="muted">'+esc(x.note||"")+'</div>'+(!x.cancelled_at?'<button class="soft small" data-edit-financial="'+x.id+'">تعديل</button><button class="danger small" data-cancel-financial="'+x.id+'">إلغاء</button>':'')+'</div><div style="text-align:left"><b>'+(x.amount_minor/100).toLocaleString("ar-EG")+' ج</b><div class="muted">عمولة '+(x.commission_minor/100).toLocaleString("ar-EG")+' ج</div></div></div>').join(""):'<div class="empty">لا توجد معاملات بعد.</div>';
- target.querySelectorAll("[data-edit-financial]").forEach(b=>b.onclick=()=>editFinancialTransaction(b.dataset.editFinancial));
- target.querySelectorAll("[data-cancel-financial]").forEach(b=>b.onclick=()=>cancelFinancialTransaction(b.dataset.cancelFinancial));
-}
 async function loadFinancialTransactions(){
- if(!activeBranch)return;
- try{
-  const d=await api("/api/financial-transactions?branch_id="+encodeURIComponent(activeBranch));cachedFinancialTransactions=d.transactions||[];
-  renderFinancialTransactionList($("financialList"));
-  renderFinancialTransactionList($("basicFinancialList"));
- }catch(e){$("financialList").textContent=e.message;if($("basicFinancialList"))$("basicFinancialList").textContent=e.message}
+  if(!activeBranch)return;
+  try{
+    const d=await api("/api/financial-transactions?branch_id="+encodeURIComponent(activeBranch));cachedFinancialTransactions=d.transactions||[];
+    $("financialList").innerHTML=d.transactions.length?d.transactions.map(x=>'<div class="item"><div><b>'+(x.transaction_type==="withdrawal"?"سحب":"إيداع")+(x.cancelled_at?" · ملغاة":"")+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.users?.display_name||"")+'</div>'+(!x.cancelled_at?'<button class="soft small" data-edit-financial="'+x.id+'">تعديل</button><button class="danger small" data-cancel-financial="'+x.id+'">إلغاء</button>':'')+'</div><div style="text-align:left"><b>'+(x.amount_minor/100).toLocaleString("ar-EG")+' ج</b><div class="muted">عمولة '+(x.commission_minor/100).toLocaleString("ar-EG")+' ج</div></div></div>').join(""):'<div class="empty">لا توجد معاملات بعد.</div>';
+    $("financialList").querySelectorAll("[data-edit-financial]").forEach(b=>b.onclick=()=>editFinancialTransaction(b.dataset.editFinancial));$("financialList").querySelectorAll("[data-cancel-financial]").forEach(b=>b.onclick=()=>cancelFinancialTransaction(b.dataset.cancelFinancial));
+  }catch(e){$("financialList").textContent=e.message}
 }
 function reviewMoney(v){return (Number(v||0)/100).toLocaleString("ar-EG",{minimumFractionDigits:0,maximumFractionDigits:0})+" ج";}
 function reviewMovementLabel(t){return ({sale_income:"مبيعات",expense:"مصروف",deposit:"إيداع",withdrawal:"سحب",opening_balance:"رصيد افتتاحي",refund:"مرتجع"})[t]||t||"حركة";}
@@ -442,7 +435,7 @@ async function refreshLiveData(){
   const activeTab=document.querySelector(".section.active")?.id||"overview";
   if(activeTab==="review")await loadMovementHistory();
   else if(activeTab==="sales"){await loadSales();await loadProducts();}
-  else if(activeTab==="financial"||activeTab==="basicDrawer")await loadFinancialTransactions();
+  else if(activeTab==="financial")await loadFinancialTransactions();
   else if(activeTab==="maintenance")await loadMaintenanceMovements();
   else if(activeTab==="products")await loadProducts();
   else if(activeTab==="overview"){
