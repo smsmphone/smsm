@@ -339,14 +339,14 @@ function renderSaleEditItems(){
   const selected=active.some(p=>p.id===it.product_id);
   const options=active.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===it.product_id?'selected':'')+'>'+esc(p.name)+'</option>').join("");
   const fallback=selected?"":'<option value="'+esc(it.product_id)+'" selected>'+esc(it.product_name_snapshot||"منتج سابق")+'</option>';
-  return '<div class="edit-line" data-edit-line="'+i+'"><label class="field">المنتج<select data-edit-product>'+fallback+options+'</select></label><div class="row"><label class="field">الكمية<input data-edit-qty type="number" min="0.001" step="0.001" value="'+(it.quantity_milli/1000)+'"></label><label class="field">سعر الوحدة (جنيه)<input data-edit-price type="number" min="0" step="1" value="'+(it.unit_price_minor/100)+'"></label></div><button type="button" class="danger small" data-remove-edit-line>حذف الصنف</button></div>';
+  return '<div class="edit-line" data-edit-line="'+i+'"><label class="field">المنتج<select data-edit-product '+(it.returned_quantity_milli>0?"disabled":"")+'>'+fallback+options+'</select></label><div class="row"><label class="field">الكمية<input data-edit-qty type="number" min="'+Math.max(0.001,it.returned_quantity_milli/1000)+'" step="0.001" value="'+(it.quantity_milli/1000)+'"></label><label class="field">سعر الوحدة (جنيه)<input data-edit-price type="number" min="0" step="1" value="'+(it.unit_price_minor/100)+'"></label></div>'+(it.returned_quantity_milli>0?'<div class="muted">مرتجع سابق: '+(it.returned_quantity_milli/1000)+' — لا يمكن حذف الصنف أو تقليل كميته عن ذلك.</div>':'<button type="button" class="danger small" data-remove-edit-line>حذف الصنف</button>')+'</div>';
  }).join("")||'<div class="empty">أضف صنفًا للفاتورة.</div>';
  box.querySelectorAll("[data-edit-product]").forEach((sel,i)=>sel.onchange=()=>{
   const p=active.find(x=>x.id===sel.value);if(!p)return;
   editingSaleItems[i].product_id=p.id;editingSaleItems[i].product_name_snapshot=p.name;
   editingSaleItems[i].unit_price_minor=p.default_price_minor;renderSaleEditItems();
  });
- box.querySelectorAll("[data-remove-edit-line]").forEach((btn,i)=>btn.onclick=()=>{editingSaleItems.splice(i,1);renderSaleEditItems()});
+ box.querySelectorAll("[data-remove-edit-line]").forEach(btn=>btn.onclick=()=>{const row=btn.closest("[data-edit-line]");editingSaleItems.splice(Number(row.dataset.editLine),1);renderSaleEditItems()});
 }
 async function editSale(saleId){
  try{
@@ -354,13 +354,13 @@ async function editSale(saleId){
   const d=await api("/api/sales/"+encodeURIComponent(saleId)+"/items");
   editingSaleId=saleId;
   editingSaleHasReturns=(d.items||[]).some(x=>Number(x.returned_quantity_milli)>0);
-  editingSaleItems=(d.items||[]).map(x=>({product_id:x.product_id,product_name_snapshot:x.product_name_snapshot,quantity_milli:Number(x.quantity_milli),unit_price_minor:Number(x.unit_price_minor)}));
+  editingSaleItems=(d.items||[]).map(x=>({product_id:x.product_id,product_name_snapshot:x.product_name_snapshot,quantity_milli:Number(x.quantity_milli),unit_price_minor:Number(x.unit_price_minor),returned_quantity_milli:Number(x.returned_quantity_milli||0)}));
   $("editSaleCustomer").value=d.sale.customer_name||"";
   $("editSaleNote").value=d.sale.note||"";
-  $("editSaleItemsWrap").classList.toggle("hidden",editingSaleHasReturns);
-  $("addSaleEditItem").classList.toggle("hidden",editingSaleHasReturns);
+  $("editSaleItemsWrap").classList.remove("hidden");
+  $("addSaleEditItem").classList.remove("hidden");
   $("editSaleNotice").classList.toggle("hidden",!editingSaleHasReturns);
-  if(editingSaleHasReturns)$("editSaleNotice").textContent="الفاتورة عليها مرتجع مسجل؛ تعديل الأصناف والكميات والأسعار متوقف لحماية سجل المرتجع. تقدر تعدل اسم العميل والملاحظات.";
+  if(editingSaleHasReturns)$("editSaleNotice").textContent="يمكن تعديل الفاتورة مع الحفاظ على المرتجعات السابقة؛ لا يمكن حذف صنف مرتجع أو تقليل كميته عن الكمية المرتجعة.";
   renderSaleEditItems();
   $("saleEditModal").classList.remove("hidden");
  }catch(e){alert(e.message)}
@@ -378,7 +378,7 @@ $("saveSaleEdit").onclick=async()=>{
  if(!editingSaleId)return;
  const customer=$("editSaleCustomer").value.trim(),note=$("editSaleNote").value.trim();
  let items=[];
- if(!editingSaleHasReturns){
+ {
   for(const row of $("editSaleItems").querySelectorAll("[data-edit-line]")){
    const product_id=row.querySelector("[data-edit-product]").value;
    const quantity=Number(row.querySelector("[data-edit-qty]").value);
@@ -393,8 +393,7 @@ $("saveSaleEdit").onclick=async()=>{
  }
  const btn=$("saveSaleEdit");btn.disabled=true;
  try{
-  const body={customer_name:customer,note};
-  if(!editingSaleHasReturns)body.items=items;
+  const body={customer_name:customer,note,items};
   await api("/api/sales/"+encodeURIComponent(editingSaleId),{method:"PATCH",body:JSON.stringify(body)});
   closeSaleEdit();await loadSales();await loadProducts();await loadBranchReview();await loadDailyReport();await loadMovementHistory();
   alert("تم حفظ تعديل الفاتورة وتحديث المخزون والدرج وسجل المراجعة.");
