@@ -179,7 +179,7 @@ Deno.serve(async req => {
       if(Object.keys(patch).length){patch.updated_at=new Date().toISOString();const {error}=await db.from("users").update(patch).eq("id",t.id);if(error)throw error;}
       return reply({ok:true});
     }
-    const productEditMatch=path.match(/^\\/products\\/([^/]+)$/);
+    const productEditMatch=path.match(/^\/products\/([^/]+)$/);
     if(productEditMatch&&req.method==="PATCH"){
       if(!["owner","system_manager"].includes(u.role))return reply({error:"تعديل المنتجات والمخزون متاح لحسن فقط."},403);
       const x=await req.json(),b=String(x.branch_id||u.branch_id||""),name=String(x.name||"").trim(),price=Number(x.price),quantity=Number(x.quantity);
