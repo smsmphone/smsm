@@ -192,8 +192,8 @@ function movementHtml(x,editable=false){
  const drawerName=({basic:"الأساسي",accessory:"الإكسسوارات",transaction_profit:"أرباح المعاملات",maintenance:"الصيانة"})[x.drawer_key]||"الأساسي";
  const direction=["withdrawal","expense","refund"].includes(x.movement_type)?"خارج":"داخل";
  const protectedAdminWithdrawal=me?.role==="employee"&&x.movement_type==="withdrawal"&&["owner","system_manager"].includes(x.created_by_role);
- const edit=editable&&!x.cancelled_at&&!protectedAdminWithdrawal&&(["deposit","withdrawal"].includes(x.movement_type)||(x.drawer_key==="maintenance"&&x.movement_type==="sale_income"))?'<button class="soft small" data-edit-cash-movement="'+esc(x.id)+'">تعديل الحركة</button>':"";
- const cancel=editable&&!x.cancelled_at&&!protectedAdminWithdrawal&&(["deposit","withdrawal"].includes(x.movement_type)||(x.drawer_key==="maintenance"&&x.movement_type==="sale_income"))?'<button class="danger small" data-cancel-cash-movement="'+esc(x.id)+'">إلغاء</button>':"";
+ const edit=editable&&!x.cancelled_at&&!x.reference_id&&!protectedAdminWithdrawal&&(["deposit","withdrawal"].includes(x.movement_type)||(x.drawer_key==="maintenance"&&x.movement_type==="sale_income"))?'<button class="soft small" data-edit-cash-movement="'+esc(x.id)+'">تعديل الحركة</button>':"";
+ const cancel=editable&&!x.cancelled_at&&!x.reference_id&&!protectedAdminWithdrawal&&(["deposit","withdrawal"].includes(x.movement_type)||(x.drawer_key==="maintenance"&&x.movement_type==="sale_income"))?'<button class="danger small" data-cancel-cash-movement="'+esc(x.id)+'">إلغاء</button>':"";
  return '<div class="review-line"><div><b>'+esc(reviewMovementLabel(x.movement_type))+(x.cancelled_at?" · ملغاة":"")+' · '+esc(direction)+'</b><div class="muted">'+esc(x.description||"بدون سبب مسجل")+' · '+new Date(x.created_at).toLocaleString("ar-EG")+'</div><div class="muted">'+esc(drawerName)+' · المنفذ: '+esc(x.created_by_name||"غير محدد")+'</div>'+edit+cancel+'</div><b>'+reviewMoney(x.amount_minor)+'</b></div>';
 }
 function renderHomeMovementHighlights(drawers,movements){
