@@ -390,8 +390,8 @@ Deno.serve(async req => {
     const financialEditMatch=path.match(/^\/financial-transactions\/([^/]+)$/);
     if(financialEditMatch&&req.method==="PATCH"){
       const x=await req.json(),amount=Number(x.amount_minor),commission=Number(x.commission_minor);
-      const {data:tx,error:te}=await db.from("financial_transactions").select("id,branch_id").eq("id",financialEditMatch[1]).maybeSingle();
-      if(te)throw te;if(!tx||!canBranch(u,tx.branch_id))return reply({error:"المعاملة غير موجودة أو غير مسموح."},404);
+      const {data:tx,error:te}=await db.from("financial_transactions").select("id,branch_id,cancelled_at").eq("id",financialEditMatch[1]).maybeSingle();
+      if(te)throw te;if(!tx||!canBranch(u,tx.branch_id))return reply({error:"المعاملة غير موجودة أو غير مسموح."},404);if(tx.cancelled_at)return reply({error:"لا يمكن تعديل معاملة ملغاة."},400);
       if(!["withdrawal","deposit"].includes(String(x.transaction_type||""))||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(commission)||commission<0)return reply({error:"راجع نوع المعاملة والمبلغ والعمولة."},400);
       const {data,error}=await db.rpc("smsm_update_financial_transaction",{p_user_id:u.id,p_transaction_id:tx.id,p_transaction_type:String(x.transaction_type),p_amount_minor:amount,p_commission_minor:commission,p_note:String(x.note||"")});
       if(error)return reply({error:error.message||"تعذر تعديل المعاملة."},400);
@@ -400,14 +400,22 @@ Deno.serve(async req => {
     const cashMovementEditMatch=path.match(/^\/cash-movements\/([^/]+)$/);
     if(cashMovementEditMatch&&req.method==="PATCH"){
       const x=await req.json(),amount=Number(x.amount_minor),drawer=String(x.drawer_key||""),type=String(x.movement_type||""),description=String(x.description||"").trim();
-      const {data:movement,error:mev}=await db.from("cash_movements").select("id,branch_id,movement_type,created_by").eq("id",cashMovementEditMatch[1]).maybeSingle();
-      if(mev)throw mev;if(!movement||!canBranch(u,movement.branch_id))return reply({error:"الحركة غير موجودة أو غير مسموح."},404);
+      const {data:movement,error:mev}=await db.from("cash_movements").select("id,branch_id,movement_type,created_by,drawer_key,cancelled_at").eq("id",cashMovementEditMatch[1]).maybeSingle();
+      if(mev)throw mev;if(!movement||!canBranch(u,movement.branch_id))return reply({error:"الحركة غير موجودة أو غير مسموح."},404);if(movement.cancelled_at)return reply({error:"لا يمكن تعديل حركة ملغاة."},400);
       if(u.role==="employee"&&movement.movement_type==="withdrawal"&&movement.created_by){const {data:creator,error:ce}=await db.from("users").select("role").eq("id",movement.created_by).maybeSingle();if(ce)throw ce;if(creator&&["owner","system_manager"].includes(creator.role))return reply({error:"لا يمكن للموظف تعديل السحوبات الإدارية التي نفذها حسن."},403);}
+      if(movement.drawer_key==="maintenance"&&movement.movement_type==="sale_income"){const {data,error}=await db.rpc("smsm_update_maintenance_movement",{p_user_id:u.id,p_movement_id:movement.id,p_amount_minor:amount,p_description:description});if(error)return reply({error:error.message||"تعذر تعديل عملية الصيانة."},400);return reply(data);}
       if(!["deposit","withdrawal"].includes(movement.movement_type))return reply({error:"تعديل حركات السحب والإيداع فقط متاح من هنا."},400);
       if(!["basic","accessory","transaction_profit","maintenance"].includes(drawer)||!["deposit","withdrawal"].includes(type)||!Number.isSafeInteger(amount)||amount<=0||amount>100000000000||description.length>180)return reply({error:"راجع الدرج ونوع الحركة والمبلغ والسبب."},400);
       const {data,error}=await db.rpc("smsm_update_drawer_movement",{p_user_id:u.id,p_movement_id:movement.id,p_drawer_key:drawer,p_movement_type:type,p_amount_minor:amount,p_description:description});
       if(error)return reply({error:error.message||"تعذر تعديل حركة الدرج."},400);
       return reply(data);
+    }
+    const cashMovementCancelMatch=path.match(/^\/cash-movements\/([^/]+)$/);
+    if(cashMovementCancelMatch&&req.method==="DELETE"){
+      const {data:m,error:me}=await db.from("cash_movements").select("id,branch_id").eq("id",cashMovementCancelMatch[1]).maybeSingle();
+      if(me)throw me;if(!m||!canBranch(u,m.branch_id))return reply({error:"الحركة غير موجودة أو غير مسموح."},404);
+      const {data,error}=await db.rpc("smsm_cancel_drawer_movement",{p_user_id:u.id,p_movement_id:m.id});
+      if(error)return reply({error:error.message||"تعذر إلغاء حركة الدرج."},400);return reply(data);
     }
     if(path==="/cash-movements"&&req.method==="GET"){
       const params=new URL(req.url).searchParams,b=params.get("branch_id")||u.branch_id;
@@ -417,7 +425,7 @@ Deno.serve(async req => {
       const start=from?new Date(from):null,end=to?new Date(to):null;
       if((from&&!Number.isFinite(start.getTime()))||(to&&!Number.isFinite(end.getTime()))||(start&&end&&end<=start)||(start&&end&&end-start>366*24*60*60*1000))
         return reply({error:"فترة البحث غير صحيحة."},400);
-      let query=db.from("cash_movements").select("id,movement_type,amount_minor,description,drawer_key,created_at,created_by").eq("branch_id",b).order("created_at",{ascending:false}).limit(300);
+      let query=db.from("cash_movements").select("id,movement_type,amount_minor,description,drawer_key,created_at,created_by,cancelled_at").eq("branch_id",b).order("created_at",{ascending:false}).limit(300);
       if(start)query=query.gte("created_at",dbUtcText(start));
       if(end)query=query.lt("created_at",dbUtcText(end));
       if(type)query=query.eq("movement_type",type);
@@ -442,7 +450,7 @@ Deno.serve(async req => {
       const fromDb=dbUtcText(start),toDb=dbUtcText(end);
       const [{data:sales,error:se},{data:transactions,error:te}]=await Promise.all([
         db.from("sales").select("id,total_minor,paid_minor,payment_method").eq("branch_id",b).eq("status","completed").gte("created_at",fromDb).lt("created_at",toDb),
-        db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).gte("created_at",fromDb).lt("created_at",toDb)
+        db.from("financial_transactions").select("id,commission_minor").eq("branch_id",b).is("cancelled_at",null).gte("created_at",fromDb).lt("created_at",toDb)
       ]);
       if(se||te)throw se||te;
       return reply({
