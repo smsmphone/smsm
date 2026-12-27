@@ -67,21 +67,21 @@
 </section>
 <section class="section" id="products">
 <div class="card" id="productFormCard"><div class="title">إضافة منتج للمخزون</div><label class="field">اسم المنتج</label><input id="productName" placeholder="مثال: شاحن Type-C"><label class="field">السعر الافتراضي بالجنيه</label><input id="productPrice" type="number" min="0" step="0.01" placeholder="0"><label class="field">الكمية المضافة للمخزون</label><input id="productQuantity" type="number" min="0" step="0.001" placeholder="مثال: 10"><div class="muted">سيتم إضافة الكمية تلقائيًا لمخزون الفرع المحدد.</div><button class="primary" id="addProduct" style="margin-top:9px">حفظ المنتج وإضافة المخزون</button><div id="productMsg"></div></div>
-<div class="card hidden" id="lowStockCard"><div class="title">تنبيهات المخزون</div><div id="lowStockList"></div><div class="muted">التنبيه الافتراضي عند وصول الكمية إلى وحدتين أو أقل، لكل فرع بشكل مستقل.</div></div>
+<div class="card hidden" id="lowStockCard"><div id="lowStockList"></div></div>
 <div class="card"><div class="title">المنتجات وأرصدة الفرع</div><div id="productList" class="muted">جاري التحميل...</div></div>
 </section>
 
 <section class="section" id="sales">
 <div class="card" id="saleFormCard"><div class="title">فاتورة بيع جديدة</div>
-<label class="field">المنتج</label><select id="saleProduct"></select>
+<label class="field">ابحث عن المنتج</label><input id="saleProductSearch" type="search" placeholder="اكتب اسم المنتج أو جزءًا منه"><label class="field">المنتج</label><select id="saleProduct"></select>
 <div class="row"><div><label class="field">الكمية</label><input id="saleQuantity" type="number" min="0.001" step="0.001" value="1"></div><div style="align-self:end"><button class="soft" id="addSaleItem" style="width:100%">إضافة للفاتورة</button></div></div>
 <div class="title" style="font-size:15px;margin-top:15px">أصناف الفاتورة</div><div id="saleCart" class="muted">لم تتم إضافة أصناف.</div>
 <label class="field">اسم العميل (اختياري)</label><input id="saleCustomer" placeholder="اسم العميل">
-<label class="field">طريقة الدفع</label><select id="salePayment"><option value="cash">نقدي</option></select>
+<div class="notice">طريقة الدفع ثابتة: نقدي.</div>
 <label class="field">ملاحظات</label><input id="saleNote" placeholder="ملاحظات الفاتورة">
 <button class="primary" id="completeSale" style="width:100%;margin-top:12px">إتمام البيع وإصدار الفاتورة</button><div id="saleMsg"></div>
 </div>
-<div class="card" id="independentReturnCard"><div class="title">فاتورة مرتجع مستقلة للإكسسوارات</div><div class="muted">تسجيل مرتجع بدون ربطه بفاتورة بيع سابقة. قيمة المرتجع تُصرف من درج الإكسسوارات وتُضاف الكمية للمخزون.</div><label class="field">المنتج المرتجع</label><select id="independentReturnProduct"></select><div class="row"><div><label class="field">الكمية</label><input id="independentReturnQuantity" type="number" min="0.001" step="0.001" value="1"></div><div><label class="field">سعر المرتجع للوحدة بالجنيه</label><input id="independentReturnPrice" type="number" min="0.01" step="0.01" placeholder="0.00"></div></div><button class="soft" id="addIndependentReturnItem" style="width:100%">إضافة الصنف للمرتجع</button><div id="independentReturnCart" class="muted" style="margin-top:10px">لم تتم إضافة أصناف.</div><label class="field">ملاحظات المرتجع</label><input id="independentReturnNote" maxlength="500" placeholder="سبب المرتجع أو اسم العميل (اختياري)"><button class="primary" id="saveIndependentReturn" style="width:100%;margin-top:12px">إصدار فاتورة المرتجع</button><div id="independentReturnMsg"></div></div><div class="card"><div class="title">آخر فواتير المرتجع المستقلة</div><div id="independentReturnsList" class="muted">جاري التحميل...</div></div><div class="card"><div class="title">آخر الفواتير</div><div id="salesList" class="muted">جاري التحميل...</div></div>
+<div class="card" id="independentReturnCard"><div class="title">فاتورة مرتجع مستقلة للإكسسوارات</div><div class="muted">تسجيل مرتجع بدون ربطه بفاتورة بيع سابقة. قيمة المرتجع تُصرف من درج الإكسسوارات وتُضاف الكمية للمخزون.</div><label class="field">ابحث عن المنتج المرتجع</label><input id="returnProductSearch" type="search" placeholder="اكتب اسم المنتج أو جزءًا منه"><label class="field">المنتج المرتجع</label><select id="independentReturnProduct"></select><div class="row"><div><label class="field">الكمية</label><input id="independentReturnQuantity" type="number" min="0.001" step="0.001" value="1"></div><div><label class="field">سعر المرتجع للوحدة بالجنيه</label><input id="independentReturnPrice" type="number" min="0.01" step="0.01" placeholder="0.00"></div></div><button class="soft" id="addIndependentReturnItem" style="width:100%">إضافة الصنف للمرتجع</button><div id="independentReturnCart" class="muted" style="margin-top:10px">لم تتم إضافة أصناف.</div><label class="field">ملاحظات المرتجع</label><input id="independentReturnNote" maxlength="500" placeholder="سبب المرتجع أو اسم العميل (اختياري)"><button class="primary" id="saveIndependentReturn" style="width:100%;margin-top:12px">إصدار فاتورة المرتجع</button><div id="independentReturnMsg"></div></div><div class="card"><div class="title">آخر فواتير المرتجع المستقلة</div><div id="independentReturnsList" class="muted">جاري التحميل...</div></div><div class="card"><div class="title">آخر الفواتير</div><div id="salesList" class="muted">جاري التحميل...</div></div>
 
 </section>
 
@@ -109,7 +109,7 @@
     <select id="basicDrawerType"><option value="deposit">إيداع مبلغ في الدرج</option><option value="withdrawal">سحب مبلغ من الدرج</option></select>
     <label class="field">المبلغ بالجنيه</label>
     <input id="basicDrawerAmount" type="number" min="0.01" step="0.01" placeholder="مثال: 500">
-    <label class="field">اسم الشخص أو المعاملة</label>
+    <label class="field">اسم الحركة</label>
     <input id="basicDrawerDescription" maxlength="180" placeholder="مثال: أحمد — سلفة أو توريد نقدية">
     <button class="primary" id="saveBasicDrawer" style="width:100%;margin-top:12px">تسجيل الحركة</button>
     <div id="basicDrawerMsg"></div>
@@ -121,7 +121,7 @@
 </section>
 <section class="section" id="hassanWithdraw">
  <div class="card" id="hassanWithdrawAccess"><div class="title">سحب من الدرج</div><div class="muted">السحب الإداري من الأدراج متاح لحسن والإدارة فقط. يمكنك متابعة رصيد الدرج من الرئيسية ومراجعة الفرع.</div></div>
- <div class="card" id="hassanWithdrawForm"><div class="title">سحب من الدرج</div><div class="muted">تبويب إداري منفصل عن إنشاء معاملات السحب والإيداع. اختر الدرج وسجّل المبلغ وسبب السحب.</div><label class="field">الدرج</label><select id="hassanDrawerKey"><option value="basic">الدرج الأساسي</option><option value="accessory">درج الإكسسوارات</option><option value="transaction_profit">أرباح المعاملات</option><option value="maintenance">درج الصيانة</option></select><label class="field">المبلغ بالجنيه</label><input id="hassanWithdrawAmount" type="number" min="0.01" step="0.01" placeholder="0.00"><label class="field">اسم الشخص أو سبب السحب (اختياري)</label><input id="hassanWithdrawDescription" maxlength="180" placeholder="مثال: سحب يومي"><button class="primary" id="saveHassanWithdraw" style="width:100%;margin-top:12px">تأكيد السحب من الدرج</button><div id="hassanWithdrawMsg"></div></div>
+ <div class="card" id="hassanWithdrawForm"><div class="title">سحب من الدرج</div><div class="muted">تبويب إداري منفصل عن إنشاء معاملات السحب والإيداع. اختر الدرج وسجّل المبلغ وسبب السحب.</div><label class="field">الدرج</label><select id="hassanDrawerKey"><option value="basic">الدرج الأساسي</option><option value="accessory">درج الإكسسوارات</option><option value="transaction_profit">أرباح المعاملات</option><option value="maintenance">درج الصيانة</option></select><label class="field">المبلغ بالجنيه</label><input id="hassanWithdrawAmount" type="number" min="0.01" step="0.01" placeholder="0.00"><label class="field">اسم الحركة</label><input id="hassanWithdrawDescription" maxlength="180" placeholder="مثال: سحب يومي"><button class="primary" id="saveHassanWithdraw" style="width:100%;margin-top:12px">تأكيد السحب من الدرج</button><div id="hassanWithdrawMsg"></div></div>
 </section>
 
 </section>
@@ -197,12 +197,7 @@ function movementHtml(x,editable=false){
  return '<div class="review-line"><div><b>'+esc(reviewMovementLabel(x.movement_type))+' · '+esc(direction)+'</b><div class="muted">'+esc(x.description||"بدون سبب مسجل")+' · '+new Date(x.created_at).toLocaleString("ar-EG")+'</div><div class="muted">'+esc(drawerName)+' · المنفذ: '+esc(x.created_by_name||"غير محدد")+'</div>'+edit+'</div><b>'+reviewMoney(x.amount_minor)+'</b></div>';
 }
 function renderHomeMovementHighlights(drawers,movements){
- const negative=drawers.filter(x=>Number(x.balance_minor||0)<0);
- const alertBox=$("homeDrawerAlerts");
- if(negative.length){
-  alertBox.classList.remove("hidden");
-  alertBox.innerHTML='<div class="notice"><b>مراجعة مطلوبة:</b> يوجد رصيد سالب في '+negative.map(x=>esc(x.name)).join("، ")+'؛ راجع الحركات المسجلة.</div>';
- }else{alertBox.classList.add("hidden");alertBox.innerHTML="";}
+ const alertBox=$("homeDrawerAlerts");if(alertBox){alertBox.classList.add("hidden");alertBox.innerHTML="";}
  const latest=movements.slice(0,5);
  $("homeRecentMovements").innerHTML=latest.length?latest.map(movementHtml).join(""):'<div class="empty">لا توجد حركات مسجلة لهذا الفرع حتى الآن.</div>';
 }
@@ -270,9 +265,7 @@ $("saveRestock").onclick=async()=>{
 async function loadProducts(){
  if(!activeBranch){products=[];renderSaleProducts();$("productList").innerHTML='<div class="empty">حدد الفرع أولًا.</div>';return}
  const d=await api("/api/products?branch_id="+encodeURIComponent(activeBranch));products=d.products||[];renderSaleProducts();
- const low=products.filter(p=>Number(p.quantity_milli||0)<=Number(p.low_stock_threshold_milli??2000));
- $("lowStockCard").classList.toggle("hidden",low.length===0);
- $("lowStockList").innerHTML=low.map(p=>'<div class="item"><div><b>'+esc(p.name)+'</b><div class="muted">'+(Number(p.quantity_milli||0)<=0?"نفد المخزون":"مخزون منخفض")+'</div></div><b>'+((Number(p.quantity_milli||0))/1000).toLocaleString("ar-EG")+' متبقي</b></div>').join("");
+ $("lowStockCard").classList.add("hidden"); $("lowStockList").innerHTML="";
  const canRestock=!!(me&&["owner","system_manager"].includes(me.role));
  $("productList").innerHTML=products.length?products.map(p=>{
   const quantity=Number(p.quantity_milli||0),threshold=Number(p.low_stock_threshold_milli??2000),status=quantity<=0?'<span class="pill">نفد المخزون</span>':quantity<=threshold?'<span class="pill">مخزون منخفض</span>':'';
@@ -281,7 +274,7 @@ async function loadProducts(){
  $("productList").querySelectorAll("[data-restock-id]").forEach(b=>b.onclick=()=>openRestockModal(b.dataset.restockId));
 }
 
-function renderSaleProducts(){const opts=products.filter(p=>p.is_active!==0).map(p=>'<option value="'+p.id+'">'+esc(p.name)+' — '+(p.default_price_minor/100).toLocaleString("ar-EG")+' ج · المتاح '+(p.quantity_milli/1000).toLocaleString("ar-EG")+'</option>').join("")||'<option value="">لا توجد منتجات</option>';["saleProduct","independentReturnProduct"].forEach(id=>{const el=$(id);if(el)el.innerHTML=opts});const selected=products.find(p=>p.id===$("independentReturnProduct")?.value)||products.find(p=>p.is_active!==0);if(selected&&$("independentReturnPrice")&&!$("independentReturnPrice").value)$("independentReturnPrice").value=(selected.default_price_minor/100).toFixed(2)}
+function renderSaleProducts(){const active=products.filter(p=>p.is_active!==0).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ar"));const fill=(id,searchId)=>{const el=$(id);if(!el)return;const q=String($(searchId)?.value||"").trim().toLocaleLowerCase("ar");const list=q?active.filter(p=>String(p.name||"").toLocaleLowerCase("ar").includes(q)):active;const current=el.value;el.innerHTML=list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' — '+Math.round(Number(p.default_price_minor||0)/100).toLocaleString("ar-EG")+' ج · المتاح '+(Number(p.quantity_milli||0)/1000).toLocaleString("ar-EG")+'</option>').join("")||'<option value="">لا توجد نتائج</option>';if(list.some(p=>p.id===current))el.value=current};fill("saleProduct","saleProductSearch");fill("independentReturnProduct","returnProductSearch");const selected=products.find(p=>p.id===$("independentReturnProduct")?.value)||active[0];if(selected&&$("independentReturnPrice")&&!$("independentReturnPrice").value)$("independentReturnPrice").value=String(Math.round(Number(selected.default_price_minor||0)/100))}
 function renderSaleCart(){const el=$("saleCart");if(!el)return;if(!saleCart.length){el.innerHTML='<div class="empty">لم تتم إضافة أصناف.</div>';return}let total=0;el.innerHTML=saleCart.map((it,i)=>{const p=products.find(x=>x.id===it.product_id);const line=Math.round(it.quantity*Number(it.unit_price_minor||0)/1000);total+=line;return '<div class="item"><div style="flex:1"><b>'+esc(p?.name||"منتج")+'</b><div class="muted">'+it.quantity.toLocaleString("ar-EG")+' × سعر الوحدة</div><input data-cart-price="'+i+'" type="number" min="0" step="0.01" value="'+(Number(it.unit_price_minor||0)/100).toFixed(2)+'" aria-label="سعر البيع بالجنيه"></div><div style="text-align:left"><b>'+(line/100).toLocaleString("ar-EG")+' ج</b><button class="danger small" data-remove-cart="'+i+'">حذف</button></div></div>'}).join("")+'<div class="item"><b>الإجمالي</b><b>'+(total/100).toLocaleString("ar-EG")+' ج</b></div>';el.querySelectorAll("[data-cart-price]").forEach(inp=>inp.onchange=()=>{const i=Number(inp.dataset.cartPrice),v=Number(inp.value);if(!Number.isFinite(v)||v<0||!Number.isSafeInteger(Math.round(v*100))){alert("سعر البيع غير صحيح.");inp.value=(saleCart[i].unit_price_minor/100).toFixed(2);return}saleCart[i].unit_price_minor=Math.round(v*100);renderSaleCart()});el.querySelectorAll("[data-remove-cart]").forEach(b=>b.onclick=()=>{saleCart.splice(Number(b.dataset.removeCart),1);renderSaleCart()})}
 
 async function loadSales(){if(!activeBranch){$("salesList").innerHTML='<div class="empty">أنشئ فرعًا أولًا لعرض الفواتير.</div>';return}try{const d=await api("/api/sales?branch_id="+encodeURIComponent(activeBranch));cachedSales=d.sales||[];$("salesList").innerHTML=d.sales.length?d.sales.map(x=>'<div class="item"><div><b>'+esc(x.invoice_number)+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.customer_name||"عميل نقدي")+' · '+(x.status==="refunded"?"مرتجع بالكامل": "بيع")+'</div></div><div style="text-align:left"><b>'+(x.total_minor/100).toLocaleString("ar-EG")+' ج</b><div class="actions"><button class="soft small" data-return-sale="'+x.id+'">مرتجع من الفاتورة</button><button class="soft small" data-edit-sale="'+x.id+'">تعديل بيانات</button></div></div></div>').join(""):'<div class="empty">لا توجد فواتير بعد.</div>';$("salesList").querySelectorAll("[data-return-sale]").forEach(b=>b.onclick=()=>returnSale(b.dataset.returnSale));$("salesList").querySelectorAll("[data-edit-sale]").forEach(b=>b.onclick=()=>editSale(b.dataset.editSale));await loadIndependentReturns()}catch(e){$("salesList").textContent=e.message}}
@@ -297,7 +290,7 @@ async function editCashMovement(id){
   const type=typeChoice.trim()==="1"?"deposit":typeChoice.trim()==="2"?"withdrawal":"";
   if(!type){alert("اختيار النوع غير صحيح.");return}
   const amount=prompt("المبلغ بالجنيه:",String(Number(movement.amount_minor)/100));if(amount===null)return;
-  const description=prompt("اسم الشخص أو سبب الحركة:",movement.description||"");if(description===null)return;
+  const description=prompt("اسم الحركة:",movement.description||"");if(description===null)return;
   const amountMinor=Math.round(Number(amount)*100);
   if(!Number.isSafeInteger(amountMinor)||amountMinor<=0){alert("المبلغ غير صحيح.");return}
   if(!confirm("تأكيد تعديل الحركة؟ سيتم التحقق من رصيد الدرج وتسجيل التعديل في سجل المراجعة."))return;
@@ -470,13 +463,15 @@ function setupSmartHome(){
   b.onclick=()=>{if(allowed)switchTab(b.dataset.quickTab)};
  });
  $("smartSearch").oninput=runSmartSearch;
+ $("saleProductSearch").oninput=renderSaleProducts;
+ $("returnProductSearch").oninput=renderSaleProducts;
  $("clearSmartSearch").onclick=()=>{$("smartSearch").value="";runSmartSearch()};
  const allowedTabs={
   overview:["owner","system_manager","employee"],
   review:["owner","system_manager","employee"],
   branches:["owner","system_manager"],
   users:["owner"],
-  products:["owner","system_manager","employee"],
+  products:["owner","system_manager"],
   sales:["owner","system_manager","employee"],
   financial:["owner","system_manager","employee"],
   basicDrawer:["owner","system_manager","employee"],
@@ -509,7 +504,7 @@ $("addUser").onclick=async()=>{try{await api("/api/users",{method:"POST",body:JS
 $("provisionUsers").onclick=async()=>{if(me?.role!=="owner")return;const password=$("newPassword").value;if(password.length<10){msg("userMsg","اكتب كلمة مرور جديدة لا تقل عن 10 أحرف في خانة كلمة المرور أعلاه.");return}if(!confirm("سيتم إنشاء حسن ووليد وإيمان وبدر وعمر بالحسابات والفروع المتفق عليها. هل توافق؟"))return;const specs=[{display_name:"حسن",username:"hassan",role:"system_manager",branch_id:null},{display_name:"وليد",username:"walid",role:"employee",branch_id:"1a2061ea-82f9-4e8f-8d41-ddac0da7e278"},{display_name:"إيمان",username:"eman",role:"employee",branch_id:"f07abb27-47f0-45ed-8c12-cc46343b691f"},{display_name:"بدر",username:"badr",role:"employee",branch_id:"f07abb27-47f0-45ed-8c12-cc46343b691f"},{display_name:"عمر",username:"omar",role:"employee",branch_id:"74ab119d-3774-4cf3-b06a-0092b437c339"}];try{const d=await api("/api/users");const existing=new Set(d.users.map(x=>x.username));const results=[];for(const a of specs){if(existing.has(a.username)){results.push(a.username+": موجود بالفعل");continue}try{await api("/api/users",{method:"POST",body:JSON.stringify({...a,password})});results.push(a.username+": تم الإنشاء")}catch(e){results.push(a.username+": "+e.message)}}msg("userMsg",results.join(" | "),results.every(x=>x.includes("تم الإنشاء")||x.includes("موجود بالفعل")));$("newPassword").value="";await loadUsers()}catch(e){msg("userMsg",e.message)}};
 
 $("addSaleItem").onclick=()=>{const pid=$("saleProduct").value,q=Number($("saleQuantity").value);const p=products.find(x=>x.id===pid);if(!p||!Number.isFinite(q)||q<=0){msg("saleMsg","اختر منتجًا وكمية صحيحة.");return}const existing=saleCart.find(x=>x.product_id===pid);const next=(existing?.quantity||0)+q;if(next>p.quantity_milli/1000){msg("saleMsg","الكمية المطلوبة أكبر من الرصيد المتاح.");return}if(existing)existing.quantity=next;else saleCart.push({product_id:pid,quantity:q,unit_price_minor:Number(p.default_price_minor||0)});msg("saleMsg","تمت إضافة الصنف. يمكنك تعديل سعر البيع قبل إصدار الفاتورة.",true);renderSaleCart()};
-$("completeSale").onclick=async()=>{if(!saleCart.length){msg("saleMsg","أضف صنفًا واحدًا على الأقل.");return}try{const items=saleCart.map(x=>({product_id:x.product_id,quantity:x.quantity,unit_price_minor:x.unit_price_minor}));const d=await api("/api/sales",{method:"POST",body:JSON.stringify({branch_id:activeBranch,items,customer_name:$("saleCustomer").value,payment_method:$("salePayment").value,note:$("saleNote").value})});saleCart=[];$("saleCustomer").value="";$("saleNote").value="";renderSaleCart();msg("saleMsg","تم إصدار الفاتورة رقم "+d.invoice_number,true);await loadProducts();await loadSales();await loadBranchReview();await loadMovementHistory();await loadDailyReport();runSmartSearch()}catch(e){msg("saleMsg",e.message)}};
+$("completeSale").onclick=async()=>{if(!saleCart.length){msg("saleMsg","أضف صنفًا واحدًا على الأقل.");return}try{const items=saleCart.map(x=>({product_id:x.product_id,quantity:x.quantity,unit_price_minor:x.unit_price_minor}));const d=await api("/api/sales",{method:"POST",body:JSON.stringify({branch_id:activeBranch,items,customer_name:$("saleCustomer").value,payment_method:"cash",note:$("saleNote").value})});saleCart=[];$("saleCustomer").value="";$("saleNote").value="";renderSaleCart();msg("saleMsg","تم إصدار الفاتورة رقم "+d.invoice_number,true);await loadProducts();await loadSales();await loadBranchReview();await loadMovementHistory();await loadDailyReport();runSmartSearch()}catch(e){msg("saleMsg",e.message)}};
 $("independentReturnProduct").onchange=()=>{const p=products.find(x=>x.id===$("independentReturnProduct").value);if(p)$("independentReturnPrice").value=(p.default_price_minor/100).toFixed(2)};
 function renderIndependentReturnCart(){const box=$("independentReturnCart");if(!box)return;if(!independentReturnCart.length){box.innerHTML='<div class="empty">لم تتم إضافة أصناف.</div>';return}let total=0;box.innerHTML=independentReturnCart.map((x,i)=>{const p=products.find(y=>y.id===x.product_id);const amount=Math.round(x.quantity_milli*x.unit_price_minor/1000);total+=amount;return '<div class="item"><div><b>'+esc(p?.name||"منتج")+'</b><div class="muted">الكمية '+(x.quantity_milli/1000).toLocaleString("ar-EG")+'</div></div><div style="text-align:left"><b>'+(amount/100).toLocaleString("ar-EG")+' ج</b><button class="danger small" data-remove-independent-return="'+i+'">حذف</button></div></div>'}).join("")+'<div class="item"><b>إجمالي المرتجع</b><b>'+(total/100).toLocaleString("ar-EG")+' ج</b></div>';box.querySelectorAll("[data-remove-independent-return]").forEach(b=>b.onclick=()=>{independentReturnCart.splice(Number(b.dataset.removeIndependentReturn),1);renderIndependentReturnCart()})}
 async function loadIndependentReturns(){if(!activeBranch)return;try{const d=await api("/api/independent-returns?branch_id="+encodeURIComponent(activeBranch));$("independentReturnsList").innerHTML=d.returns.length?d.returns.map(x=>'<div class="item"><div><b>'+esc(x.invoice_number)+'</b><div class="muted">'+new Date(x.created_at).toLocaleString("ar-EG")+' · '+esc(x.note||"مرتجع مستقل")+'</div></div><b>'+(x.total_minor/100).toLocaleString("ar-EG")+' ج</b></div>').join(""):'<div class="empty">لا توجد فواتير مرتجع مستقلة حتى الآن.</div>'}catch(e){$("independentReturnsList").textContent=e.message}}
@@ -537,7 +532,7 @@ $("saveMaintenance").onclick=async()=>{
 };
 $("saveHassanWithdraw").onclick=async()=>{
  const amount=Math.round(Number($("hassanWithdrawAmount").value)*100),description=$("hassanWithdrawDescription").value.trim();
- if(!Number.isSafeInteger(amount)||amount<=0){msg("hassanWithdrawMsg","اكتب مبلغ سحب صحيحًا.");return}
+ if(!Number.isSafeInteger(amount)||amount<=0||!description){msg("hassanWithdrawMsg","اكتب المبلغ واسم الحركة.");return}
  if(!confirm("تأكيد سحب المبلغ من الدرج المحدد؟"))return;
  try{await api("/api/hassan-drawer-withdrawals",{method:"POST",body:JSON.stringify({branch_id:activeBranch,drawer_key:$("hassanDrawerKey").value,amount_minor:amount,description})});$("hassanWithdrawAmount").value="";$("hassanWithdrawDescription").value="";msg("hassanWithdrawMsg","تم تسجيل السحب وتحديث رصيد الدرج.",true);await loadBranchReview();await loadDailyReport();await loadMovementHistory()}catch(e){msg("hassanWithdrawMsg",e.message)}
 };
