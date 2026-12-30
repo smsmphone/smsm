@@ -103,6 +103,7 @@ Deno.serve(async req => {
       if(!u||!u.is_active) return reply({error:"اسم المستخدم أو كلمة المرور غير صحيحة."},401);
       const session=await signInWithPassword(username,String(x.password||""));
       if(!session) return reply({error:"اسم المستخدم أو كلمة المرور غير صحيحة."},401);
+      if(u.role!=="owner") return reply({error:"النظام متوقف مؤقتًا لحين استكمال الاتفاق. تواصل مع الإدارة."},423);
       return reply({ok:true,user:pub(u),session});
     }
     if(path==="/refresh"&&req.method==="POST"){
@@ -130,6 +131,7 @@ Deno.serve(async req => {
     }
     const u=await sessionUser(req);
     if(!u) return reply({error:"يلزم تسجيل الدخول."},401);
+    if(u.role!=="owner") return reply({error:"النظام متوقف مؤقتًا لحين استكمال الاتفاق. تواصل مع الإدارة."},423);
     if(path==="/me"&&req.method==="GET") return reply({user:pub(u)});
     if(path==="/branches"&&req.method==="GET"){
       let q=db.from("branches").select("id,name,code,is_active,created_at").order("name");
